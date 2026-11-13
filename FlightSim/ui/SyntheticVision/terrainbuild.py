@@ -2,7 +2,7 @@ import json
 import sys
 import os
 import math
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, QUrl, Qt
+from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, QUrl, Qt #type: ignore
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQuick import QQuickView
 
@@ -66,8 +66,10 @@ class TerrainApp(QQuickView):
             print(f"Error loading runways.json: {e}")
 
         # 2. Inject context properties
-        self.rootContext().setContextProperty("nav", self.nav)
-        self.rootContext().setContextProperty("runwayModel", runway_data)
+        if context:=self.rootContext():
+            context.setContextProperty("nav", self.nav)
+            context.setContextProperty("runwayModel", runway_data)
+        else: raise AttributeError("Terrainbuild: QQmlContext does not exist")
         
         # 3. Load QML
         qml_path = os.path.join(os.path.dirname(__file__), "bigterrain.qml")

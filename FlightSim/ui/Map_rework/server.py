@@ -1,5 +1,5 @@
 from flask import Flask, send_file, send_from_directory, make_response
-from flask_cors import CORS
+from flask_cors import CORS 
 import sqlite3
 import io, os, gzip,sys,re
 from pathlib import Path
@@ -13,7 +13,7 @@ for path in searchpath.rglob("*"):
         print(MBTILES_PATH)
 
     elif (path.is_dir() and re.search(r".*static.*",path.name)):
-        STATIC_PATH = os.path.abspath(path)
+        STATIC_PATH: str = os.path.abspath(path)
         print(STATIC_PATH)
 if not STATIC_PATH or not MBTILES_PATH:
     raise FileNotFoundError
@@ -30,7 +30,7 @@ def serve_style():
 # Endpoint to serve vector tiles (.pbf) from MBTiles
 @app.route('/tiles/<int:z>/<int:x>/<int:y>.pbf')
 def serve_vector_tile(z, x, y):
-    # If your tiles are blank or 404, try flipping y for TMS:
+    
     tms_y = (1 << z) - 1 - y
     # tms_y = y
     
@@ -63,9 +63,12 @@ def serve_vector_tile(z, x, y):
 @app.route('/fonts/<path:fontstack>/<range_str>.pbf')
 def serve_font(fontstack, range_str):
     # Maps requests like /fonts/Open Sans Regular/0-255.pbf to static/fonts/Open Sans Regular/0-255.pbf
-    fonts_dir = os.path.join(app.static_folder, 'fonts')
-    font_folder = os.path.join(fonts_dir, fontstack)
+    if app.static_folder:
+        fonts_dir = os.path.join(app.static_folder, "fonts")
+        font_folder = os.path.join(fonts_dir, fontstack)
     
-    filename = f"{range_str}.pbf"
+        filename = f"{range_str}.pbf"
+    else :
+        raise FileNotFoundError
     return send_from_directory(font_folder, filename)
-
+    
