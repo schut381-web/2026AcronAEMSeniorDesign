@@ -53,8 +53,10 @@ class MapOverlay(QWidget):
         painter.save()
 
         # actually draw
+        painter.setPen(QPen(QColor(0,0,0,255),6))
+        painter.drawEllipse(QPointF(cx,cy), self.RING_RADIUS_PX, self.RING_RADIUS_PX)
       
-        painter.setPen(QPen(QColor(255,255,255,200),2))
+        painter.setPen(QPen(QColor(255,255,255,255),4))
         painter.drawEllipse(QPointF(cx,cy), self.RING_RADIUS_PX, self.RING_RADIUS_PX)
         
         painter.restore()

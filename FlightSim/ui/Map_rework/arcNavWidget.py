@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QWidget, QPushButton, QVBoxLayout
-from PyQt6.QtGui import QColor, QPalette, QPainter, QPen, QPolygonF
+from PyQt6.QtGui import QColor, QPalette, QPainter, QPen, QPolygonF, QFont, QFontMetrics
 from PyQt6.QtCore import Qt, QRectF, QPoint, QPointF
-import math
+import math, json,sys
 
 btn_w = 70
 btn_h = 35
@@ -20,8 +20,9 @@ class ARCnav(QWidget):
 
         self.ranges = [10, 20, 30, 40, 80]
         self.scale_factors = []
-        self.range_idx = 3
+        self.range_idx = 0
         self.heading = 0.0
+        self.waypoint_alt = 0
         self.lat = lat
         self.lon = lon
 
@@ -42,6 +43,28 @@ class ARCnav(QWidget):
         self.range_btn.setStyleSheet(btn_style)
         self.range_btn.setFixedSize(btn_w,btn_h)
         self.range_btn.clicked.connect(self.cycle_range)
+        self.dev_btn = QPushButton("Dev",self)
+        self.dev_btn.setGeometry(btn_w,0,btn_w,btn_h)
+        self.dev_btn.setStyleSheet(btn_style)
+        self.dev_btn.setFixedSize(btn_w,btn_h)
+        self.dev_btn.clicked.connect(self.dev_fxn)
+
+        fileloc = '/home/tux/AcronSim/FlightSim/config.json'
+        dat = open(fileloc, 'r')
+        file = json.load(dat)
+        self.waypoint_reached:list[bool]
+        if d := file["waypoints"]:
+            self.waypoints = d
+            self.waypoint_reached = [False]*self.waypoints.__len__()
+        else:
+            self.waypoints = None
+            print("No waypoints loaded",file=sys.stderr)
+
+    def dev_fxn(self):
+
+        self.waypoint_reached[0] = not self.waypoint_reached[0]
+        
+
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -52,8 +75,8 @@ class ARCnav(QWidget):
 
         cy = cy + 0.5*r 
 
-        if (num_arcs:= self.range_idx+1) >= 4:
-            num_arcs = 4
+        
+        num_arcs = 4
 
         for i in range(1,num_arcs+1):
             if i==num_arcs:
@@ -63,7 +86,11 @@ class ARCnav(QWidget):
 
         self.draw_range_labels(painter,int(cx),int(cy),int(r),num_arcs)
 
-        self.draw_aircraft(painter,int(cx),int(cy))
+        self.draw_waypoints(painter,cx,cy,r)
+
+        self.draw_aircraft(painter,int(cx),int(cy))        
+
+        self.draw_elevation(painter)
         
     def draw_aircraft(self, painter:QPainter,cx,cy):
         painter.save()
@@ -126,6 +153,7 @@ class ARCnav(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.range_btn.raise_()
+        self.dev_btn.raise_()
 
     def cycle_range(self):
         if self.range_idx >= (self.ranges.__len__()-1):
@@ -134,13 +162,17 @@ class ARCnav(QWidget):
             self.range_idx += 1
         print(self.range_idx)
         self.repaint()
-        
-    def draw_heading_tape(self, painter: QPainter, cx, cy, r):
-
-        
-
+    
+    def draw_elevation(self,painter:QPainter):
+        painter.save()
+        boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(str(self.waypoint_alt))
+        coordx =(self.width() - 2*boundingbox.width())
+        coordy = 2*boundingbox.height()
+        painter.setFont(QFont("Arial",16))
+        painter.drawText(QPointF(coordx,coordy),str(self.waypoint_alt))
+        painter.restore()   
         pass
-        
+
     def set_state(self, lat, lon, hdg):
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg]):
@@ -148,3 +180,85 @@ class ARCnav(QWidget):
         self.heading= hdg
         self.lat = lat
         self.lon = lon
+        self.repaint()
+
+    def calculate_waypoint_range(self, lat, lon):
+        r_earth = 3443.92 # nautical miles
+        d2r=math.pi/180
+
+        point1 = [self.lat*d2r,self.lon*d2r]
+        point2 = [lat*d2r,lon*d2r]
+
+        delta_lat = point2[0]-point1[0]
+        delta_lon = point2[1]-point1[1]
+
+        a = (math.sin(0.5*delta_lat)**2 +
+        math.cos(point1[0])*math.cos(point2[0])*
+        math.sin(0.5*delta_lon)**2
+        )
+
+        c = 2*math.atan2(math.sqrt(a),math.sqrt(1-a))
+
+        dist_nm = r_earth*c
+
+        absolute_bearing = math.atan2(delta_lon*math.cos(point2[0]),
+                math.cos(point1[0])*math.sin(point2[0]) - 
+                math.sin(point1[0])*math.cos(point2[0])*math.cos(delta_lon)      
+                )
+
+        relative_bearing = absolute_bearing/d2r - self.heading
+
+        if relative_bearing < 0: relative_bearing+=360
+
+        if relative_bearing >=360: relative_bearing-=360
+
+        return dist_nm, relative_bearing
+
+    def draw_waypoints(self, painter:QPainter, cx, cy, r):
+        
+        
+        pointindex = 0
+        last_wp: QPointF
+        if self.waypoints:
+            for idx, waypoint in enumerate(self.waypoints):
+                coord = waypoint["coord"]
+                rng, hdg = self.calculate_waypoint_range(coord[0],coord[1])
+
+                if rng < 0.1:
+                    self.waypoint_reached[idx]
+
+                if self.waypoint_reached[idx]:
+                    
+                    continue
+
+                arc_dist_nm = self.ranges[self.range_idx]/4
+                x_wp = cx+math.sin(hdg*math.pi/180)*rng/arc_dist_nm*r
+                y_wp = cy-math.cos(hdg*math.pi/180)*rng/arc_dist_nm*r
+
+                if (x_wp>self.width()) | (x_wp < 0) |(y_wp>self.height()) | (y_wp < 0):
+                    
+                    return
+
+                ## draw the stuff
+                painter.save()
+                pen = QPen(QColor("#9A11AC"))
+                pen.setWidth(4)
+
+                
+
+                painter.setPen(pen)
+                radius =6
+                wp = QPointF(x_wp, y_wp)
+                painter.drawEllipse(wp, radius, radius)
+                
+                if pointindex>0: 
+                    painter.drawLine(last_wp,wp)
+                else:
+                    painter.drawLine(QPointF(cx,cy),wp)
+                    self.waypoint_alt = waypoint["alt"]
+                painter.restore()
+                pointindex+=1
+                last_wp = wp
+
+           
+        
