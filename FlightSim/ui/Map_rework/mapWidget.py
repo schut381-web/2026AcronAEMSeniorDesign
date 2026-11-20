@@ -35,7 +35,7 @@ class MapOverlay(QWidget):
         # --- FIXED UI SETTINGS ---
         self.RING_RADIUS_PX = 200  
 
-    def paintEvent(self, event):
+    def paintEvent(self, event): #type: ignore
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -53,8 +53,10 @@ class MapOverlay(QWidget):
         painter.save()
 
         # actually draw
+        painter.setPen(QPen(QColor(0,0,0,255),6))
+        painter.drawEllipse(QPointF(cx,cy), self.RING_RADIUS_PX, self.RING_RADIUS_PX)
       
-        painter.setPen(QPen(QColor(255,255,255,200),2))
+        painter.setPen(QPen(QColor(255,255,255,255),4))
         painter.drawEllipse(QPointF(cx,cy), self.RING_RADIUS_PX, self.RING_RADIUS_PX)
         
         painter.restore()
@@ -165,7 +167,7 @@ class Map(QWidget):
 
         self.btn_style = btn_style
 
-    def resizeEvent(self, event):
+    def resizeEvent(self, event): # type: ignore
         super().resizeEvent(event)
         self.overlay.setGeometry(0, 0, self.width(), self.height())
         

@@ -77,8 +77,6 @@ class MapContainer(QWidget):
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg]):
             return 
-        
-
         self.map.set_state(lat,lon,hdg)
         self.arc.set_state(lat,lon,hdg)
 
