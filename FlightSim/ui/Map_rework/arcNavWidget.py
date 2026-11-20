@@ -1,7 +1,8 @@
 from PyQt6.QtWidgets import QWidget, QPushButton, QVBoxLayout
 from PyQt6.QtGui import QColor, QPalette, QPainter, QPen, QPolygonF
-from PyQt6.QtCore import Qt, QRectF, QPoint, QPointF
-import math
+from PyQt6.QtCore import Qt, QRectF, QPoint, QPointF, QLineF
+import math, time
+
 
 btn_w = 70
 btn_h = 35
@@ -19,9 +20,10 @@ class ARCnav(QWidget):
         self.setPalette(palette)
 
         self.ranges = [10, 20, 30, 40, 80]
+        
         self.scale_factors = []
         self.range_idx = 3
-        self.heading = 0.0
+        self.hdg = 0.0
         self.lat = lat
         self.lon = lon
 
@@ -43,7 +45,8 @@ class ARCnav(QWidget):
         self.range_btn.setFixedSize(btn_w,btn_h)
         self.range_btn.clicked.connect(self.cycle_range)
 
-    def paintEvent(self, event):
+    def paintEvent(self, a0):
+        
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         cx, cy = self.width()/2, self.height()*5/6
@@ -57,13 +60,16 @@ class ARCnav(QWidget):
 
         for i in range(1,num_arcs+1):
             if i==num_arcs:
-                self.draw_arc(painter,cx,cy,r,i,None,135)
+                self.draw_arc(painter,cx,cy,r,i,135)
             else:
-                self.draw_arc(painter,cx,cy,r,i,10,135)
+                self.draw_arc(painter,cx,cy,r,i,135)
 
         self.draw_range_labels(painter,int(cx),int(cy),int(r),num_arcs)
 
         self.draw_aircraft(painter,int(cx),int(cy))
+
+        self.draw_hdg_markers(painter,cx,cy,r)
+        
         
     def draw_aircraft(self, painter:QPainter,cx,cy):
         painter.save()
@@ -75,28 +81,13 @@ class ARCnav(QWidget):
         painter.drawPolygon(pointer)
         painter.restore()
 
-    def draw_arc(self,painter: QPainter,cx,cy,r,s,dashsz: int|None,angle):
+    def draw_arc(self,painter: QPainter,cx,cy,r,s: int,angle):
         painter.save()
-        if dashsz == None:
-            pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.SolidLine)
-            alenpx = int(angle*16)
-            apx = int((180*16-alenpx)/2)
-        else:
-            pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.DashLine)
-
-            alen =  2*math.pi*r*s*angle/360 # pixels
-            repeats = (int(alen)-dashsz)/int(1.5*dashsz)
-
-            alen_rounded = repeats*dashsz*1.5+dashsz
-            angle_rounded = alen_rounded/(2*math.pi*r*s)*360
-
-            alenpx = int(angle_rounded*16)
-            
-            apx = int((180*16-alenpx)/2)
-            
-
-            pen.setDashPattern([dashsz,0.5*dashsz])
-
+        
+        pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.SolidLine)
+        alenpx = int(angle*16)
+        apx = int((180*16-alenpx)/2)
+    
         painter.setPen(pen)
         painter.drawArc(QRectF(cx-r*s,cy-r*s,2*r*s,2*r*s),apx,alenpx)
         painter.restore()
@@ -122,9 +113,86 @@ class ARCnav(QWidget):
             painter.drawText(QRectF(rect), str(rangeval))
             
             painter.restore()
+
+    def draw_hdg_markers(self, painter:QPainter, cx, cy, r):
         
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
+        # get current heading for orientation sake
+        hdg = self.hdg
+        if hdg == 360: hdg=359.9
+
+        vis_angle = 135 #degrees arc
+
+        angle_r, angle_l = hdg+vis_angle/2, hdg-vis_angle/2
+
+        # get angles to  keep >= 0
+        
+        if angle_l < 0: angle_l+=360
+        if angle_r < angle_l: angle_r+=360
+        # find min left angle
+        
+        min_left = int(angle_l/10)*10
+
+        angles = [min_left]
+
+        dash_thickness = 20 # pixels
+
+
+        for i in range(16):
+            angles.append(angles[i]+10)
+
+            #bound to 0<=x<360
+            if angles[i+1]> angle_r:
+               break
+
+        lines: list[QLineF] = []
+        labels: list = []
+
+
+        for j in range(angles.__len__()):
+            plotting_angle = hdg-angles[j]+90
+            if plotting_angle>=360:
+                plotting_angle-=360
+            elif plotting_angle<0:
+                plotting_angle+=360
+
+            if (plotting_angle>180) | (plotting_angle<0): raise ValueError
+        
+            # logic should be okay to here, now find points and add to QStackedPoint
+
+            x_outer = cx+4*r*math.cos(plotting_angle*math.pi/180) 
+            y_outer = cy-4*r*math.sin(plotting_angle*math.pi/180)
+            x_inner = cx+(4*r-dash_thickness)*math.cos(plotting_angle*math.pi/180) 
+            y_inner = cy-(4*r-dash_thickness)*math.sin(plotting_angle*math.pi/180)
+            lines.append(QLineF(x_inner,y_inner,x_outer,y_outer))
+
+            # hdg labels
+            text = angles[j]
+            if text >= 360: text = angles[j]-360
+            text=str(text)
+            metrics = self.fontMetrics()
+            rect = metrics.boundingRect(text)
+
+            x_text = cx+(4*r-2*dash_thickness)*math.cos(plotting_angle*math.pi/180) 
+            y_text = cy-(4*r-2*dash_thickness)*math.sin(plotting_angle*math.pi/180)
+            w = rect.width()/2
+            h = rect.height()/2
+            
+            p = QPointF(x_text-w,y_text+h)
+            painter.save()
+            
+            painter.drawText(p, text)
+            painter.restore()
+            
+
+        painter.save()
+        painter.drawLines(lines) # type: ignore
+        
+        painter.restore()
+        
+
+    
+    def resizeEvent(self, a0):
+        super().resizeEvent(a0)
         self.range_btn.raise_()
 
     def cycle_range(self):
@@ -135,16 +203,12 @@ class ARCnav(QWidget):
         print(self.range_idx)
         self.repaint()
         
-    def draw_heading_tape(self, painter: QPainter, cx, cy, r):
-
-        
-
-        pass
         
     def set_state(self, lat, lon, hdg):
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg]):
             return 
-        self.heading= hdg
+        self.hdg= hdg
         self.lat = lat
         self.lon = lon
+        self.repaint()

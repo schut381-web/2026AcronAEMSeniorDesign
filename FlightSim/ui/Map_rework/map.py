@@ -57,8 +57,8 @@ class MapContainer(QWidget):
         self.toggle_btn.raise_()
         pass
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
+    def resizeEvent(self, a0):
+        super().resizeEvent(a0)
 
 
         # Bottom Left configuration
@@ -77,11 +77,10 @@ class MapContainer(QWidget):
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg]):
             return 
-        self.arc.heading= hdg
-        self.arc.lat = lat
-        self.arc.lon = lon
+        
 
         self.map.set_state(lat,lon,hdg)
+        self.arc.set_state(lat,lon,hdg)
 
 if __name__ == '__main__':
 
