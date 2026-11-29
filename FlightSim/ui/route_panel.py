@@ -2,9 +2,10 @@
 import json
 from copy import deepcopy
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLineEdit, QPushButton, QLabel
+from PyQt6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLineEdit, QPushButton, QLabel, QComboBox
 from navigation.database import load_database
 from navigation.query_model import OllamaQueryModel
+from navigation.python_query_model import PythonQueryModel
 from navigation.route_state import route_waypoints
 
 
@@ -12,16 +13,18 @@ class RouteWorker(QThread):
     completed = pyqtSignal(object)
     failed = pyqtSignal(str)
 
-    def __init__(self, text, model, parent=None):
+    def __init__(self, text, model, model_name, parent=None):
         super().__init__(parent)
-        self.text, self.model = text, model
+        self.text, self.model, self.model_name = text, model, model_name
 
     def run(self):
         try:
             database = load_database()
             result = self.model.parse(self.text, database)
-            print("[Ollama route] " + json.dumps(result["selected"]), flush=True)
+            print(f"[{self.model_name} route] " + json.dumps(result["selected"]), flush=True)
             self.completed.emit(result)
+        except TimeoutError:
+            self.failed.emit('Ollama route request timed out. Select Python (A*) or check that Ollama is running.')
         except Exception as error:
             self.failed.emit(str(error))
 
@@ -40,7 +43,9 @@ class RoutePanel(QFrame):
         row = QHBoxLayout()
         self.query = QLineEdit("Shortest route to KSTP")
         self.query.setPlaceholderText("Enter destination airport name or ID")
-        self.mode = QLabel("Ollama: qwen3:4b")
+        self.mode = QComboBox()
+        self.mode.addItem("Ollama: qwen3:4b", "ollama")
+        self.mode.addItem("Python: A*", "python")
         self.button = QPushButton("Plan route")
         layout.addWidget(self.query)
         for widget in (self.mode, self.button):
@@ -57,10 +62,15 @@ class RoutePanel(QFrame):
             return
         self.selected_route = None
         route_waypoints.clear()
-        self.result.setText("Planning route…")
+        use_python = self.mode.currentData() == "python"
+        self.result.setText("Planning route with Python A*…" if use_python
+                            else "Planning route with Ollama… This can take up to 10 minutes.")
         self.button.setEnabled(False)
-        model = OllamaQueryModel()
-        self.worker = RouteWorker(self.query.text(), model, self)
+        if use_python:
+            model, model_name = PythonQueryModel(), "Python A*"
+        else:
+            model, model_name = OllamaQueryModel(), "Ollama"
+        self.worker = RouteWorker(self.query.text(), model, model_name, self)
         self.worker.completed.connect(self.show_route)
         self.worker.failed.connect(lambda message: self.result.setText("Unable to plan: " + message))
         self.worker.finished.connect(lambda: self.button.setEnabled(True))

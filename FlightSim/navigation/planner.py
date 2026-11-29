@@ -23,7 +23,7 @@ def _number(value):
     return value
 
 
-def plan_route(database, model_route):
+def plan_route(database, model_route, check_detour=True):
     """Preserve Ollama coordinates; calculate distances and add altitude in Python."""
     if not isinstance(model_route, dict):
         raise ValueError('Ollama must return a route object.')
@@ -77,11 +77,11 @@ def plan_route(database, model_route):
 
     """check for total route length"""
     direct = distance_nm(airports[origin], airports[destination])
-    if measured > direct + max(0.1, direct * 0.02):
+    if check_detour and measured > direct + max(0.1, direct * 0.02):
         raise ValueError('Ollama route deviates from the requested direct shortest route.')
     for point in waypoints:
         point['altitude_ft'] = ROUTE_ALTITUDE_FT
-    route = {'id': 'OLLAMA', 'points': [p['id'] for p in waypoints],
+    route = {'id': model_route.get('route_id', 'OLLAMA'), 'points': [p['id'] for p in waypoints],
              'distance_nm': measured, 'waypoints': waypoints,
              'waypoint_spacing_nm': WAYPOINT_SPACING_NM, 'altitude_reference': 'MSL',
              'geometry': {'type': 'LineString', 'coordinates': [[p['lon'], p['lat']] for p in waypoints]}}

@@ -7,6 +7,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from navigation.planner import distance_nm, plan_route, WAYPOINT_SPACING_NM, ROUTE_ALTITUDE_FT
 
+OLLAMA_TIMEOUT_SECONDS = 600
+
 
 class OllamaQueryModel:
     def __init__(self, model='qwen3:4b', endpoint='http://127.0.0.1:11434/api/chat'):
@@ -19,7 +21,7 @@ class OllamaQueryModel:
         request = Request(self.endpoint, data=json.dumps(payload).encode('utf-8'),
                           headers={'Content-Type': 'application/json'}, method='POST')
         try:
-            with urlopen(request, timeout=180) as response:
+            with urlopen(request, timeout=OLLAMA_TIMEOUT_SECONDS) as response:
                 result = json.load(response)
         except HTTPError as error:
             raise ValueError(f'Ollama HTTP {error.code}: {error.read().decode("utf-8", errors="replace")}') from error
