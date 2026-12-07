@@ -16,6 +16,8 @@ attribution = "Local Tile Server"
 
 filepath = Path('.')
 
+
+
 for file_path in filepath.rglob("Map_rework/map.html"):
     HTML_FILE = os.path.abspath(file_path)
     print(HTML_FILE,file=sys.stderr)
@@ -73,12 +75,12 @@ class MapContainer(QWidget):
         # Ensure UI stays on top
         self.toggle_btn.raise_()
 
-    def set_state(self, lat, lon, hdg):
+    def set_state(self, lat, lon, hdg, alt):
         # NaN protection
-        if any(math.isnan(x) for x in [lat, lon, hdg]):
+        if any(math.isnan(x) for x in [lat, lon, hdg, alt]):
             return 
         self.map.set_state(lat,lon,hdg)
-        self.arc.set_state(lat,lon,hdg)
+        self.arc.set_state(lat,lon,hdg,alt)
 
 if __name__ == '__main__':
 

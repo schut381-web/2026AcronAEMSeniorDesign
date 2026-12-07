@@ -85,6 +85,8 @@ class Map(QWidget):
         self.btn_w=btn_w
         self.btn_h=btn_h
 
+        self.alt = 0
+
         self.init_buttons()
         
         layout = QVBoxLayout(self)
@@ -197,6 +199,7 @@ class Map(QWidget):
         self.overlay.heading = hdg
         self.current_zoom = self.overlay.zoom
         self.overlay.lat = lat
+      
         
         map_hdg = 0 if self.overlay.is_north_up else hdg
         self.overlay.map_bearing = map_hdg

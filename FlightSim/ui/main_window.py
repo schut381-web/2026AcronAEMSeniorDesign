@@ -179,7 +179,7 @@ class CockpitWindow(QMainWindow):
         self.nav_bridge.update_state(d["latitude_deg"], d["longitude_deg"], d["alt_ft"], d["pitch_deg"], d["hdg_deg"], d["roll_deg"])
 
         # self.map.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"])
-        self.map_container.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"])
+        self.map_container.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"],d["alt_ft"])
         self.vsi.set_state(d["pitch_deg"], d["alt_ft"])
         self.RPM1.set_value(d["rotor_rpm"][0])
         self.RPM2.set_value(d["rotor_rpm"][2])

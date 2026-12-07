@@ -3,7 +3,6 @@ from PyQt6.QtGui import QColor, QPalette, QPainter, QPen, QPolygonF, QFont, QFon
 from PyQt6.QtCore import Qt, QRectF, QPoint, QPointF, QLineF
 import math, json,sys
 
-
 btn_w = 70
 btn_h = 35
 
@@ -26,6 +25,8 @@ class ARCnav(QWidget):
         self.range_idx = 0
         self.heading = 0.0
         self.waypoint_alt = 0
+        self.waypoint_hdg = 0
+        self.alt = 0
 
         self.lat = lat
         self.lon = lon
@@ -53,7 +54,7 @@ class ARCnav(QWidget):
         self.dev_btn.setFixedSize(btn_w,btn_h)
         self.dev_btn.clicked.connect(self.dev_fxn)
 
-        fileloc = '/home/tux/AcronSim/FlightSim/config.json'
+        fileloc = '/home/lauren/AcronSim/FlightSim/config.json'
         dat = open(fileloc, 'r')
         file = json.load(dat)
         self.waypoint_reached:list[bool]
@@ -65,12 +66,11 @@ class ARCnav(QWidget):
             print("No waypoints loaded",file=sys.stderr)
 
     def dev_fxn(self):
-
+        # button to do something random, assign in here.
         self.waypoint_reached[0] = not self.waypoint_reached[0]
         
-
-
     def paintEvent(self, a0):
+        # call all gui paint elements when needed with repaint()
         
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -78,35 +78,24 @@ class ARCnav(QWidget):
 
         r = self.height()/5
 
-        cy = cy + 0.5*r 
-
+        cy += 0.5*r 
         
         num_arcs = 4
 
-        for i in range(1,num_arcs+1):
-            if i==num_arcs:
-                self.draw_arc(painter,cx,cy,r,i,135)
-            else:
-                self.draw_arc(painter,cx,cy,r,i,135)
+        for i in range(1,num_arcs+1):  
+            self.draw_arc(painter,cx,cy,r,i,135)
 
         self.draw_range_labels(painter,int(cx),int(cy),int(r),num_arcs)
-
-
-
         self.draw_hdg_markers(painter,cx,cy,r)
-        
-
         self.draw_waypoints(painter,cx,cy,r)
-
         self.draw_aircraft(painter,int(cx),int(cy))        
-
         self.draw_elevation(painter)
-
-        
+    
     def draw_aircraft(self, painter:QPainter,cx,cy):
         painter.save()
         painter.translate(cx,cy)
         r = self.height()/5
+        # draw a triangle for airplane marker
         pointer = QPolygonF([QPointF(-8, 12), QPointF(8, 12), QPointF(0, -12)])
         painter.setBrush(QColor(255, 255, 255))
         painter.setPen(QPen(Qt.GlobalColor.black, 1))
@@ -115,8 +104,11 @@ class ARCnav(QWidget):
 
     def draw_arc(self,painter: QPainter,cx,cy,r,s: int,angle):
         painter.save()
-        
-        pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.SolidLine)
+        if s < 4:
+            pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.DashLine)
+            pen.setDashPattern([8,4])
+        else:
+            pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.SolidLine)
         alenpx = int(angle*16)
         apx = int((180*16-alenpx)/2)
     
@@ -139,6 +131,9 @@ class ARCnav(QWidget):
                  0, 0, 0, 0, Qt.AlignmentFlag.AlignCenter, str(rangeval)
             )
 
+            pen = QPen(QColor("#00E0EC"))
+            painter.setPen(pen)
+            painter.setFont(QFont("Arial",12,700))
             rect.moveCenter(leftpt)
             painter.drawText(QRectF(rect), str(rangeval))
             rect.moveCenter(rightpt)
@@ -193,8 +188,8 @@ class ARCnav(QWidget):
 
             x_outer = cx+4*r*math.cos(plotting_angle*math.pi/180) 
             y_outer = cy-4*r*math.sin(plotting_angle*math.pi/180)
-            x_inner = cx+(4*r-dash_thickness)*math.cos(plotting_angle*math.pi/180) 
-            y_inner = cy-(4*r-dash_thickness)*math.sin(plotting_angle*math.pi/180)
+            x_inner = cx+(4*r+dash_thickness)*math.cos(plotting_angle*math.pi/180) 
+            y_inner = cy-(4*r+dash_thickness)*math.sin(plotting_angle*math.pi/180)
             lines.append(QLineF(x_inner,y_inner,x_outer,y_outer))
 
             # hdg labels
@@ -204,8 +199,8 @@ class ARCnav(QWidget):
             metrics = self.fontMetrics()
             rect = metrics.boundingRect(text)
 
-            x_text = cx+(4*r-2*dash_thickness)*math.cos(plotting_angle*math.pi/180) 
-            y_text = cy-(4*r-2*dash_thickness)*math.sin(plotting_angle*math.pi/180)
+            x_text = cx+(4*r+2*dash_thickness)*math.cos(plotting_angle*math.pi/180) 
+            y_text = cy-(4*r+2*dash_thickness)*math.sin(plotting_angle*math.pi/180)
             w = rect.width()/2
             h = rect.height()/2
             
@@ -220,9 +215,7 @@ class ARCnav(QWidget):
         painter.drawLines(lines) # type: ignore
         
         painter.restore()
-        
-
-    
+          
     def resizeEvent(self, a0):
         super().resizeEvent(a0)
         self.range_btn.raise_()
@@ -238,21 +231,28 @@ class ARCnav(QWidget):
     
     def draw_elevation(self,painter:QPainter):
         painter.save()
-        boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(str(self.waypoint_alt))
+        # ht = (self.waypoint_alt-self.alt)
+        # dist = f"{round(ht, -1):.0f}"
+        # boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(dist)
+        tgthdg = f"{self.waypoint_hdg:.0f}"
+        boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(tgthdg)
         coordx =(self.width() - 2*boundingbox.width())
         coordy = 2*boundingbox.height()
+        painter.setPen(QPen(QColor("#4fab19")))
         painter.setFont(QFont("Arial",16))
-        painter.drawText(QPointF(coordx,coordy),str(self.waypoint_alt))
+        # painter.drawText(QPointF(coordx,coordy),dist)
+        painter.drawText(QPointF(coordx,coordy),tgthdg)
         painter.restore()   
         pass
 
-    def set_state(self, lat, lon, hdg):
+    def set_state(self, lat, lon, hdg, alt):
         # NaN protection
-        if any(math.isnan(x) for x in [lat, lon, hdg]):
+        if any(math.isnan(x) for x in [lat, lon, hdg, alt]):
             return 
-        self.hdg= hdg
-        self.lat = lat
-        self.lon = lon
+        self.heading= float(hdg)
+        self.lat = float(lat)
+        self.lon = float(lon)
+        self.alt = float(alt)
         self.repaint()
 
     def calculate_waypoint_range(self, lat, lon):
@@ -281,11 +281,18 @@ class ARCnav(QWidget):
 
         relative_bearing = absolute_bearing/d2r - self.heading
 
-        if relative_bearing < 0: relative_bearing+=360
+        absolute_bearing=int(absolute_bearing/d2r)
 
-        if relative_bearing >=360: relative_bearing-=360
 
-        return dist_nm, relative_bearing
+        # output clamped angle 
+
+        relative_bearing = relative_bearing % 360
+
+        absolute_bearing = absolute_bearing % 360
+
+        
+
+        return dist_nm, relative_bearing, absolute_bearing
 
     def draw_waypoints(self, painter:QPainter, cx, cy, r):
         
@@ -295,7 +302,11 @@ class ARCnav(QWidget):
         if self.waypoints:
             for idx, waypoint in enumerate(self.waypoints):
                 coord = waypoint["coord"]
-                rng, hdg = self.calculate_waypoint_range(coord[0],coord[1])
+                rng, hdg, abshdg = self.calculate_waypoint_range(coord[0],coord[1])
+
+                if rng > self.ranges[self.range_idx]:
+                    #exceeds max display range
+                    continue
 
                 if rng < 0.1:
                     self.waypoint_reached[idx]
@@ -314,21 +325,39 @@ class ARCnav(QWidget):
 
                 ## draw the stuff
                 painter.save()
-                pen = QPen(QColor("#9A11AC"))
-                pen.setWidth(4)
+                wp = QPointF(x_wp, y_wp)
+                # painter.drawEllipse(wp, radius, radius)
 
+                col = QColor("#4fab19")
+                col.setAlpha(223)
+                pen = QPen(col)
+
+                pen.setWidth(2)
+               
                 
 
                 painter.setPen(pen)
-                radius =6
-                wp = QPointF(x_wp, y_wp)
-                painter.drawEllipse(wp, radius, radius)
                 
                 if pointindex>0: 
                     painter.drawLine(last_wp,wp)
                 else:
                     painter.drawLine(QPointF(cx,cy),wp)
-                    self.waypoint_alt = waypoint["alt"]
+                    self.waypoint_alt = float(waypoint["alt"])
+                    self.waypoint_hdg = float(abshdg)
+                pen = QPen(QColor("#4fab19"))
+                pen.setWidth(4)
+
+                
+
+                painter.setPen(pen)
+                radius =8
+                
+                painter.drawPolygon(QPolygonF([
+                    wp+QPointF(0, radius),
+                    wp+QPointF(radius, 0),
+                    wp+QPointF(0, -radius),
+                    wp+QPointF(-radius, 0),
+                                                ]))
                 painter.restore()
                 pointindex+=1
                 last_wp = wp
