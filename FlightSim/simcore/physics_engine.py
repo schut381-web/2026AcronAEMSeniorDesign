@@ -1,12 +1,23 @@
 import jsbsim as jsb
+from pathlib import Path
 from .state_json import state_json
 from simcore.shared_state import controls, controls_lock
 
 JSBSIM_AIRCRAFT = "AAM_Vehicle"
 
+pth = Path('.')
+
+matches = list(pth.rglob("*FlightSim*"))
+
+if matches: 
+    JSBDIRECTORY = matches[0].name
+else:
+    JSBDIRECTORY = '.'
+
+
 class PhysicsEngine:
     def __init__(self):
-        self.fdm = jsb.FGFDMExec('.')
+        self.fdm = jsb.FGFDMExec(JSBDIRECTORY)
         self.fdm.set_debug_level(0)
         self.fdm
         self.fdm.load_model(JSBSIM_AIRCRAFT)

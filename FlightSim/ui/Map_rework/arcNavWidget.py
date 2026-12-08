@@ -1,12 +1,14 @@
 from PyQt6.QtWidgets import QWidget, QPushButton, QVBoxLayout
 from PyQt6.QtGui import QColor, QPalette, QPainter, QPen, QPolygonF, QFont, QFontMetrics
 from PyQt6.QtCore import Qt, QRectF, QPoint, QPointF, QLineF
+from pathlib import Path
 import math, json,sys, os
+
 
 btn_w = 70
 btn_h = 35
 
-## COLOR DEF
+## COLOR DEFINITIONS
 
 LIGHTBLUECOLOR = "#00E0EC"
 LIGHTGREENCOLOR = "#75e732"
@@ -15,6 +17,8 @@ LIGHTPURPLECOLOR = "#dd45d5"
 
 class ARCnav(QWidget):
     def __init__(self, lat, lon, parent = None):
+        """ARC mode navigation display QWidget class.
+        """
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
@@ -63,12 +67,18 @@ class ARCnav(QWidget):
         self.dev_btn.setFixedSize(btn_w,btn_h)
         self.dev_btn.clicked.connect(self.dev_fxn)
 
-        cwd = os.getcwd()
-        print("cwd",sys.stderr)
+        filepath = Path('.')
 
-        fileloc = cwd +'/config.json'
-        dat = open(fileloc, 'r')
-        file = json.load(dat)
+        match = list(filepath.rglob("config.json"))
+
+        if match:
+            fileloc = match[0]
+            dat = open(fileloc, 'r')
+            file = json.load(dat)
+        else:
+            print(f"\033[31mError: config file not found")
+            sys.exit()
+        
         self.waypoint_reached:list[bool]
         if d := file["waypoints"]:
             self.waypoints = d
@@ -78,6 +88,7 @@ class ARCnav(QWidget):
             print("No waypoints loaded",file=sys.stderr)
 
     def dev_fxn(self):
+        """Assignable function to perform arbitrary task."""
         # button to do something random, assign in here.
         self.waypoint_reached[0] = not self.waypoint_reached[0]
         
@@ -267,6 +278,7 @@ class ARCnav(QWidget):
         pass
 
     def set_state(self, lat, lon, hdg, alt):
+        """Update widget with current aircraft state."""
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg, alt]):
             return 

@@ -12,12 +12,24 @@ import numpy as np
 # zoom_default = 12.0
 
 
+
+
 btn_w = 70
 btn_h = 35
 
 class MapOverlay(QWidget):
+   
     def  __init__(self, lat, lon,zoom,parent=None,):
-
+        """Class to handle QtGui elements that overlay the maplibre map.
+    
+        Args:
+            lat (float): Initial latitude
+            lon (float): Initial longitude
+            zoom (float): Initial map zoom level
+            parent (QWidget): QWdiget to inherit from
+        Returns:
+            None
+        """
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -75,10 +87,27 @@ class MapOverlay(QWidget):
         
 
 class Map(QWidget):
-    def __init__(self, lat, lon,zoom, parent=None, html:str="",):
+    
+    def __init__(self, lat: float, lon: float, zoom: float, parent:QWidget, html:str="",) -> None:
+        """Class to handle QtWidget integration of MapLibreGL JS.
+            
+            :param lat: Initial latitude for map center.
+            :type lat: float
+            :param lon: Initial longitude for map center.
+            :type lon: float
+            :param zoom: Initial zoom level for map display.
+            :type zoom: float
+            :param parent: Parent QWidget to inherit from
+            :type parent: QWidget
+            :param html: html map file name
+            :type html: str
+        """
+        # disable obnoxious maplibre terminal spam
         log = logging.getLogger('werkzeug')
         log.setLevel(logging.ERROR)
-            
+
+        # set parent widget and main properties
+
         super().__init__(parent)
         self.north_up = True 
         self.current_zoom = float(zoom)
@@ -88,9 +117,13 @@ class Map(QWidget):
         self.alt = 0
 
         self.init_buttons()
-        
+
+        # create Qt Layout for widget display
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+
+        # Create QWebEngineView for html map display
         
         self.view = QWebEngineView()
         s = self.view.settings()
@@ -100,16 +133,19 @@ class Map(QWidget):
         else:
             return
 
-        
-        tile_server_url = "http://127.0.0.1:5000/tiles/{z}/{x}/{y}.pbf"
-        attribution = "Local Tile Server"
+        # initialize QWebEngineView with html argument
 
-
-        
         self.view.load(QUrl.fromLocalFile(str(html)))
+
+        # add to widget sublayout 
+
         layout.addWidget(self.view)
 
+        # init map overlay class for additional graphics
+
         self.overlay = MapOverlay(lat, lon,zoom, self)
+
+        # create and begin thread to serve map tiles Flask web app 
 
         self.t = threading.Thread(
                 target=lambda: app.run(host="127.0.0.1", port=5000, use_reloader=False, debug=False),
@@ -118,13 +154,18 @@ class Map(QWidget):
         self.t.start()
         self.server_is_run = True
 
+        # create map with initial location 
+
         if page:=self.view.page():
             page.loadFinished.connect(lambda ok: self.load(lon,lat,zoom) if ok else None)
-        # Use standard values to ensure JS doesn't break    
+         
         
 
 
-    def load(self,lon:float,lat:float,zoom:float):
+    def load(self,lon:float,lat:float,zoom:float=12) -> None:
+        
+        """Initialize the map with zoom and location settings."""
+
         js_code = f"map=create_map({lon},{lat},{zoom});"
         
         page = self.view.page()
@@ -134,7 +175,11 @@ class Map(QWidget):
         else:
             raise RuntimeError("QWebEnginePage does not exist.")
 
-    def init_buttons(self):
+    def init_buttons(self) -> None:
+        """
+        Create buttons for map control
+        
+        """
         btn_style = """
             QPushButton {
                 background-color: black; 
@@ -170,6 +215,9 @@ class Map(QWidget):
         self.btn_style = btn_style
 
     def resizeEvent(self, event): # type: ignore
+        """
+        Reposition buttons and overlays upon window resize.
+        """
         super().resizeEvent(event)
         self.overlay.setGeometry(0, 0, self.width(), self.height())
         
@@ -192,6 +240,14 @@ class Map(QWidget):
         
         
     def set_state(self, lat, lon, hdg):
+        """Updates the location the map is centered around.
+            :param lat: Latitude for map center/aircraft location.
+            :type lat: float
+            :param lon: Longitude for map center/aircraft location.
+            :type lon: float
+            :param hdg: Aircraft current heading.
+            :type hdg: float
+        """
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg]):
             return 
@@ -229,7 +285,3 @@ class Map(QWidget):
             pass
         else:
             self.overlay.zoom -= 1 
-
-    def toggle_arc(self):
-
-        pass

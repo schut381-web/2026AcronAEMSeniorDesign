@@ -13,8 +13,6 @@ attribution = "Local Tile Server"
 
 filepath = Path('.')
 
-
-
 for file_path in filepath.rglob("Map_rework/map.html"):
     HTML_FILE = os.path.abspath(file_path)
     print(HTML_FILE,file=sys.stderr)
@@ -26,11 +24,17 @@ btn_w = 70
 btn_h = 35
 
 class MapContainer(QWidget):
-    def __init__(self,parent=None):
+    def __init__(self,parent:QWidget|None=None):
+        """Container that enables toggle between ARC Nav and Map mode.
+        """
         super().__init__(parent)
-        print(center,file=sys.stderr)
-        self.map = Map(center[0],center[1],center[2],self,html=HTML_FILE)
-        self.arc = ARCnav(center[0],center[1],self) 
+            
+        
+        if center:
+            self.map = Map(center[0],center[1],center[2],self,html=HTML_FILE)
+            self.arc = ARCnav(center[0],center[1],self) 
+        else:
+            raise AttributeError
         
 
 
@@ -73,34 +77,9 @@ class MapContainer(QWidget):
         self.toggle_btn.raise_()
 
     def set_state(self, lat, lon, hdg, alt):
+        """Send state information to child navigation widgets."""
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg, alt]):
             return 
         self.map.set_state(lat,lon,hdg)
         self.arc.set_state(lat,lon,hdg,alt)
-
-if __name__ == '__main__':
-
-    q = QApplication(sys.argv)
-    window = QMainWindow()
-    window.resize(1024, 768)
-
-    map_widget = ARCnav(center[0],center[1],center[2])
-    window.setCentralWidget(map_widget)
-
-    window.show()
-
-    # def sim_update():
-    #     global test_hdg
-    #     test_hdg = (test_hdg + 1) % 360
-    #     map_widget.set_state(center_lat, center_lon, test_hdg)
-    
-    
-    
-    sys.exit(q.exec())
-
-
-
-
-
-
