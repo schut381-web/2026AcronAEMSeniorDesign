@@ -1,10 +1,17 @@
 from PyQt6.QtWidgets import QWidget, QPushButton, QVBoxLayout
 from PyQt6.QtGui import QColor, QPalette, QPainter, QPen, QPolygonF, QFont, QFontMetrics
 from PyQt6.QtCore import Qt, QRectF, QPoint, QPointF, QLineF
-import math, json,sys
+import math, json,sys, os
 
 btn_w = 70
 btn_h = 35
+
+## COLOR DEF
+
+LIGHTBLUECOLOR = "#00E0EC"
+LIGHTGREENCOLOR = "#75e732"
+LIGHTPURPLECOLOR = "#dd45d5"
+
 
 class ARCnav(QWidget):
     def __init__(self, lat, lon, parent = None):
@@ -27,6 +34,8 @@ class ARCnav(QWidget):
         self.waypoint_alt = 0
         self.waypoint_hdg = 0
         self.alt = 0
+
+        self.waypoint_rng = 0
 
         self.lat = lat
         self.lon = lon
@@ -54,7 +63,10 @@ class ARCnav(QWidget):
         self.dev_btn.setFixedSize(btn_w,btn_h)
         self.dev_btn.clicked.connect(self.dev_fxn)
 
-        fileloc = '/home/lauren/AcronSim/FlightSim/config.json'
+        cwd = os.getcwd()
+        print("cwd",sys.stderr)
+
+        fileloc = cwd +'/config.json'
         dat = open(fileloc, 'r')
         file = json.load(dat)
         self.waypoint_reached:list[bool]
@@ -131,7 +143,7 @@ class ARCnav(QWidget):
                  0, 0, 0, 0, Qt.AlignmentFlag.AlignCenter, str(rangeval)
             )
 
-            pen = QPen(QColor("#00E0EC"))
+            pen = QPen(QColor(LIGHTBLUECOLOR))
             painter.setPen(pen)
             painter.setFont(QFont("Arial",12,700))
             rect.moveCenter(leftpt)
@@ -231,17 +243,26 @@ class ARCnav(QWidget):
     
     def draw_elevation(self,painter:QPainter):
         painter.save()
-        # ht = (self.waypoint_alt-self.alt)
-        # dist = f"{round(ht, -1):.0f}"
-        # boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(dist)
-        tgthdg = f"{self.waypoint_hdg:.0f}"
-        boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(tgthdg)
-        coordx =(self.width() - 2*boundingbox.width())
-        coordy = 2*boundingbox.height()
-        painter.setPen(QPen(QColor("#4fab19")))
-        painter.setFont(QFont("Arial",16))
-        # painter.drawText(QPointF(coordx,coordy),dist)
+    ## DECLARE FONTSIZE WITH VARIABLE
+        fontsize = 16
+        fontsize = int(fontsize)
+    # heading label
+        tgthdg = f"{self.waypoint_hdg:03.0f}"
+        # boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(tgthdg)
+        coordx =(self.width()*0.85)
+        coordy = fontsize*1.5
+        painter.setPen(QPen(QColor(LIGHTGREENCOLOR)))
+        painter.setFont(QFont("Arial",fontsize, 700))
+        
         painter.drawText(QPointF(coordx,coordy),tgthdg)
+    # range label
+        tgtrng = f"{self.waypoint_rng:.1f}NM"
+        # boundingbox = QFontMetrics(QFont("Arial",fontsize)).boundingRect(tgtrng)
+        coordy = fontsize*3
+        painter.setPen(QPen(QColor(LIGHTBLUECOLOR)))
+        painter.drawText(QPointF(coordx,coordy),tgtrng)
+
+
         painter.restore()   
         pass
 
@@ -328,13 +349,13 @@ class ARCnav(QWidget):
                 wp = QPointF(x_wp, y_wp)
                 # painter.drawEllipse(wp, radius, radius)
 
-                col = QColor("#4fab19")
-                col.setAlpha(223)
+                col = QColor(LIGHTPURPLECOLOR)
+                col.setAlpha(200)
                 pen = QPen(col)
 
                 pen.setWidth(2)
                
-                
+                radius = 8
 
                 painter.setPen(pen)
                 
@@ -344,13 +365,14 @@ class ARCnav(QWidget):
                     painter.drawLine(QPointF(cx,cy),wp)
                     self.waypoint_alt = float(waypoint["alt"])
                     self.waypoint_hdg = float(abshdg)
-                pen = QPen(QColor("#4fab19"))
+                    self.waypoint_rng = float(rng)
+                pen = QPen(QColor("#75e732"))
                 pen.setWidth(4)
 
                 
 
                 painter.setPen(pen)
-                radius =8
+                
                 
                 painter.drawPolygon(QPolygonF([
                     wp+QPointF(0, radius),
@@ -358,6 +380,18 @@ class ARCnav(QWidget):
                     wp+QPointF(0, -radius),
                     wp+QPointF(-radius, 0),
                                                 ]))
+                
+                painter.setFont(QFont("Arial",12,700))
+                            
+                painter.drawText(wp+QPointF(2*radius,0), f'{waypoint["alt"]}')
+
+                pen = QPen(QColor("#ffffff"))
+                
+
+                painter.setPen(pen)
+
+                painter.drawText(wp+QPointF(2*radius,14), f'{rng:.1f} NM')
+
                 painter.restore()
                 pointindex+=1
                 last_wp = wp

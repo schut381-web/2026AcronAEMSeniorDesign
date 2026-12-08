@@ -1,12 +1,9 @@
 from .server import app
-from PyQt6.QtCore import QRect, QUrl, Qt, QPointF, QTimer, QRect, QCoreApplication, QRectF, QPoint
-from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QMainWindow, QPushButton, QStackedLayout
-from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtGui import QPainter, QPolygonF, QColor, QPen, QFont, QPalette, QResizeEvent, QBrush, QTextOption
-import sys, threading,os,math, logging
+from PyQt6.QtWidgets import QApplication, QWidget, QMainWindow, QPushButton, QStackedLayout
+import sys,os,math
 from pathlib import Path
-import numpy as np
-from .mapWidget import Map, MapOverlay
+
+from .mapWidget import Map
 from .arcNavWidget import ARCnav
 
 

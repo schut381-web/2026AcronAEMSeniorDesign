@@ -7,6 +7,8 @@ JSBSIM_AIRCRAFT = "AAM_Vehicle"
 class PhysicsEngine:
     def __init__(self):
         self.fdm = jsb.FGFDMExec('.')
+        self.fdm.set_debug_level(0)
+        self.fdm
         self.fdm.load_model(JSBSIM_AIRCRAFT)
         self.fdm.set_dt(1/120)
         self.dt = 1/120
@@ -16,6 +18,7 @@ class PhysicsEngine:
 
         if not initialized:
             raise RuntimeError("JSBSim failed to initialize initial conditions")
+
     
     def apply_controls(self):
         with controls_lock:

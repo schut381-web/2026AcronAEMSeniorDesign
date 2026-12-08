@@ -18,14 +18,6 @@ import socketserver
 if not QApplication.instance():
     app = QApplication(sys.argv if sys.argv else ["python"])
 
-def start_tile_server():    # this is for the map
-    from ui.Map.map import MBTilesHandler 
-    socketserver.TCPServer.allow_reuse_address = True
-    httpd = socketserver.TCPServer(("", 8000), MBTilesHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    return httpd
-
 # ==================== Main Window ====================
 class CockpitWindow(QMainWindow):
     def __init__(self):
