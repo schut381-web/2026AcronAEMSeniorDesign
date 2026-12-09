@@ -5,7 +5,7 @@ from turtle import heading
 
 # PyQt6 core + GUI classes
 from PyQt6.sip import array, wrappertype
-from PyQt6.QtCore import Qt, QPointF, QRectF, QPoint, QLine, QLineF
+from PyQt6.QtCore import Qt, QPointF, QRectF, QPoint, QLine, QLineF, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPen, QFont, QPolygonF, QShortcut, QKeySequence, QBrush
 import math
 import time

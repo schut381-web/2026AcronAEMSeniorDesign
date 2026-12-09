@@ -119,6 +119,7 @@ class CockpitWindow(QMainWindow):
         self.endurance = BasicText(label = "ENDURANCE MIN", unit="MIN")
         self.checklist = PreflightChecklist()
         self.route = RoutePanel()
+        self.route.route_selected.connect(self.map_container.set_route)
 
         # Parent them all to right side
         self.map_container.setParent(right)

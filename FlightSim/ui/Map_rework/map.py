@@ -17,7 +17,7 @@ for file_path in filepath.rglob("Map_rework/map.html"):
     HTML_FILE = os.path.abspath(file_path)
     print(HTML_FILE,file=sys.stderr)
 
-center = [44.881472813975215, -93.22078487168805, 12.0]
+center = [44.6259852, -93.222785, 12.0]  # KLVN, matching the route origin
 zoom = 12.0
 
 btn_w = 70
@@ -42,6 +42,8 @@ class MapContainer(QWidget):
 
         self.stackedlayout.addWidget(self.map)
         self.stackedlayout.addWidget(self.arc)
+        self._pending_route = None
+        self._route_update_pending = False
 
         self.toggle_btn = QPushButton("ARC", self)
         self.toggle_btn.setFixedSize(self.map.btn_w, self.map.btn_h)
@@ -57,6 +59,9 @@ class MapContainer(QWidget):
             idx = 1
 
         self.stackedlayout.setCurrentIndex(idx)
+        if idx == 1 and self._route_update_pending:
+            self.arc.set_route(self._pending_route)
+            self._route_update_pending = False
         self.toggle_btn.raise_()
         pass
 
@@ -83,3 +88,11 @@ class MapContainer(QWidget):
             return 
         self.map.set_state(lat,lon,hdg)
         self.arc.set_state(lat,lon,hdg,alt)
+
+    def set_route(self, result):
+        """Queue routes while the ARC view is hidden to avoid painting it offscreen."""
+        self._pending_route = result.get("selected") if result else None
+        self._route_update_pending = True
+        if self.stackedlayout.currentIndex() == 1:
+            self.arc.set_route(self._pending_route)
+            self._route_update_pending = False

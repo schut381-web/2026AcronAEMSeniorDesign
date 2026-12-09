@@ -62,6 +62,7 @@ class RoutePanel(QFrame):
             return
         self.selected_route = None
         route_waypoints.clear()
+        self.route_selected.emit(None)
         use_python = self.mode.currentData() == "python"
         self.result.setText("Planning route with Python A*…" if use_python
                             else "Planning route with Ollama… This can take up to 10 minutes.")

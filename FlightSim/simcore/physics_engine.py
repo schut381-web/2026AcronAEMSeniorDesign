@@ -5,14 +5,9 @@ from simcore.shared_state import controls, controls_lock
 
 JSBSIM_AIRCRAFT = "AAM_Vehicle"
 
-pth = Path('.')
-
-matches = list(pth.rglob("*FlightSim*"))
-
-if matches:
-    JSBDIRECTORY = matches[0].name
-else:
-    JSBDIRECTORY = '.'
+# JSBSim needs the directory containing its aircraft/ and engine/ data.
+# Resolve it from this file so launcher's working directory does not matter.
+JSBDIRECTORY = str(Path(__file__).resolve().parent.parent)
 
 
 class PhysicsEngine:
@@ -49,10 +44,10 @@ class PhysicsEngine:
     def set_initial_conditions(self):
         # Set initial conditions
         self.fdm['ic/velocities-vt-cmd-mps'] = 0.0      #True airspeed (m/s)
-        self.fdm['ic/latitude-geod-deg'] = 44.725801    #Geodetic latitude (deg)
-        self.fdm['ic/longitude-deg'] = -93.075866       #Longitude (deg)
-        self.fdm['ic/altitude-ft'] = 3.5                #Altitude (ft)
-        self.fdm['ic/terrain-elevation-ft'] = 0.0       #Terrain elevation (ft)
+        self.fdm['ic/lat-gc-deg'] = 0.0                # Local simulation origin; mapped to KLVN
+        self.fdm['ic/long-gc-deg'] = 0.0               # Local simulation origin; mapped to KLVN
+        self.fdm['ic/altitude-ft'] = 3.5               # Height above local terrain (ft)
+        self.fdm['ic/terrain-elevation-ft'] = 0.0      # Local terrain reference (ft)
         self.fdm['ic/psi-deg'] = 90.0                   #Aircraft heading (deg)
 
         self.fdm['ic/u-fps'] = 0.0            #Forward velocity (body frame) (ft/s)
