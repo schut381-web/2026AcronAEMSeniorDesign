@@ -4,7 +4,8 @@ from collections import deque
 from turtle import heading
 
 # PyQt6 core + GUI classes
-from PyQt6.QtCore import Qt, QPointF, QRectF, QPoint, QLine, QLineF, pyqtSignal
+from PyQt6.sip import array, wrappertype
+from PyQt6.QtCore import Qt, QPointF, QRectF, QPoint, QLine, QLineF
 from PyQt6.QtGui import QPainter, QColor, QPen, QFont, QPolygonF, QShortcut, QKeySequence, QBrush
 import math
 import time
@@ -482,13 +483,13 @@ class VMap(QWidget): # This is unused and broken right now, supposed to be a ver
 
         # Draw a grid
         grid_range = int(R.width())
-        lines = []
+        lines: list[QLineF] = []
         # for x in range(-grid_range, grid_range, int(grid_spacing_px)):
         #     lines.append(QLineF(x - x_offset, -grid_range, x - x_offset, grid_range))
         for y in range(-grid_range, grid_range, int(grid_spacing_px)):
             lines.append(QLineF(-grid_range, y, grid_range, y))
 
-        p.drawLines(lines)
+        p.drawLines(lines)  # type: ignore
 
 
 class SemicircleIndicator(QWidget):     # Used for RPM
@@ -628,7 +629,7 @@ class SemicircleIndicator(QWidget):     # Used for RPM
 
         # draw rotated pointer
         tris = (pt1adjusted, pt2adjusted, pt3adjusted)
-        p.drawPolygon(tris)
+        p.drawPolygon(tris) # type: ignore
 
 
     # number
@@ -758,7 +759,7 @@ class VerticalIndicator(QWidget): # Used for Power / Batter indicators
                 int(right - outlinewidth), int(bottom))
         ]
 
-        p.drawLines(lines)
+        p.drawLines(lines) # type: ignore
 
 
     # pointer
@@ -783,7 +784,7 @@ class VerticalIndicator(QWidget): # Used for Power / Batter indicators
         pt3 = QPointF(px - pointer_width, pointer_y + pointer_height / 2)
 
         tris = (pt1, pt2, pt3)
-        p.drawPolygon(tris)
+        p.drawPolygon(tris) # type: ignore
 
     # number
         textbox = QRectF(R.width() * 0.5, R.height() + 35, float(R.width() * 0.75), float(R.height()*0.12)) # below indicator

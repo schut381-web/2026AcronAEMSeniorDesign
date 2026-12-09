@@ -10,7 +10,7 @@ class state_json:
 
     def __init__(self, fdm):
         self.fdm = fdm
-
+        center = [44.881472813975215, -93.22078487168805]
         # --- Simulation time ---
         self.time_sec = self.fdm['simulation/sim-time-sec']     #Sim time (sec)
         #print(f"Time: {self.time_sec:6.2f} sec")             #USED FOR TESTING, DELETE WHEN DONE
@@ -21,8 +21,8 @@ class state_json:
         self.yaw_deg   = fdm['attitude/psi-deg']        #Yaw angle (deg)
 
         # --- Position ---
-        self.lat_deg = fdm['position/lat-geod-deg'] + 44.725801    #Geodetic latitude (deg)
-        self.lon_deg = fdm['position/long-gc-deg'] -93.075866     #Geocentric longitude (deg)
+        self.lat_deg = fdm['position/lat-geod-deg'] + center[0]    #Geodetic latitude (deg)
+        self.lon_deg = fdm['position/long-gc-deg'] + center[1]     #Geocentric longitude (deg)
         self.alt_ft  = fdm['position/h-agl-ft']         #Height above ground level (ft)
 
         # --- Velocities ---
@@ -40,7 +40,7 @@ class state_json:
 
         # --- Propulsion ---
                 # --- Rotor RPMs ---
-        self.rotor_rpm = [      #Individual rotor rpms 
+        self.rotor_rpm = [      #Individual rotor rpms
             self.fdm[f'propulsion/engine[{i}]/propeller-rpm']
             for i in range(4)
         ]
@@ -119,7 +119,7 @@ class state_json:
                 "range_nm": self.range_nm,
             },
         }
-    
+
     def to_ui_dict(self):
         return {
             # Attitude
@@ -128,7 +128,7 @@ class state_json:
             "hdg_deg": self.yaw_deg,
 
             # Position / motion
-            "latitude_deg": self.lat_deg,      
+            "latitude_deg": self.lat_deg,
             "longitude_deg": self.lon_deg,
 
             "alt_ft": self.alt_ft,

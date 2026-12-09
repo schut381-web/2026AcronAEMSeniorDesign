@@ -2,14 +2,14 @@ import json
 import sys
 import os
 import math
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, QUrl, Qt
+from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, QUrl, Qt #type: ignore
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQuick import QQuickView
 
 # This file cannot run on its own
 # The main point of it is to build the terrain from bigterrain.qml, put in the runways, and match the camera attitude to the vehicle attitude.
 # One big issue that isnt fixable as far as I know is that the terrain color is just mostly a flat green so its hard to tell how fast you're moving
-# If at all.  I tried to add a noise texture but I dont think its possible.  
+# If at all.  I tried to add a noise texture but I dont think its possible.
 # The height measurement is not perfect because the JSBsim terrain is just flat, so when on "the ground" in JSBsim you might seem to be in the sky with these visuals.
 
 # --- NAVIGATION DATA BRIDGE ---
@@ -53,7 +53,7 @@ class TerrainApp(QQuickView):
     def __init__(self, nav_obj):
         super().__init__()
         self.nav = nav_obj
-        
+
         # 1. Load the runway data
         runway_data = []
         try:
@@ -66,9 +66,11 @@ class TerrainApp(QQuickView):
             print(f"Error loading runways.json: {e}")
 
         # 2. Inject context properties
-        self.rootContext().setContextProperty("nav", self.nav)
-        self.rootContext().setContextProperty("runwayModel", runway_data)
-        
+        if context:=self.rootContext():
+            context.setContextProperty("nav", self.nav)
+            context.setContextProperty("runwayModel", runway_data)
+        else: raise AttributeError("Terrainbuild: QQmlContext does not exist")
+
         # 3. Load QML
         qml_path = os.path.join(os.path.dirname(__file__), "bigterrain.qml")
         self.setSource(QUrl.fromLocalFile(qml_path))
@@ -76,15 +78,15 @@ class TerrainApp(QQuickView):
 if __name__ == "__main__":
     # Standard standalone test runner
     app = QGuiApplication(sys.argv)
-    
+
     nav_bridge = Navigator()
     win = TerrainApp(nav_bridge)
     win.setTitle("Synthetic Vision Debugger")
     win.resize(1280, 720)
     win.show()
-    
+
     # Dummy update for testing standalone (Stationary at MSP)
     # update_state(lat, lon, alt_ft, pitch, hdg)
-    nav_bridge.update_state(44.88, -93.22, 1200, 0, 0)
-    
+    nav_bridge.update_state(44.88, -93.22, 1100, 0, 0, 0)
+
     sys.exit(app.exec())

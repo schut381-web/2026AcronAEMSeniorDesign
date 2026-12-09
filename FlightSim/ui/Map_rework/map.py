@@ -1,0 +1,85 @@
+from .server import app
+from PyQt6.QtWidgets import QApplication, QWidget, QMainWindow, QPushButton, QStackedLayout
+import sys,os,math
+from pathlib import Path
+
+from .mapWidget import Map
+from .arcNavWidget import ARCnav
+
+
+
+tile_server_url = "http://127.0.0.1:5000/tiles/{z}/{x}/{y}.pbf"
+attribution = "Local Tile Server"
+
+filepath = Path('.')
+
+for file_path in filepath.rglob("Map_rework/map.html"):
+    HTML_FILE = os.path.abspath(file_path)
+    print(HTML_FILE,file=sys.stderr)
+
+center = [44.881472813975215, -93.22078487168805, 12.0]
+zoom = 12.0
+
+btn_w = 70
+btn_h = 35
+
+class MapContainer(QWidget):
+    def __init__(self,parent:QWidget|None=None):
+        """Container that enables toggle between ARC Nav and Map mode.
+        """
+        super().__init__(parent)
+            
+        
+        if center:
+            self.map = Map(center[0],center[1],center[2],self,html=HTML_FILE)
+            self.arc = ARCnav(center[0],center[1],self) 
+        else:
+            raise AttributeError
+        
+
+
+        self.stackedlayout = QStackedLayout(self)
+
+        self.stackedlayout.addWidget(self.map)
+        self.stackedlayout.addWidget(self.arc)
+
+        self.toggle_btn = QPushButton("ARC", self)
+        self.toggle_btn.setFixedSize(self.map.btn_w, self.map.btn_h)
+        self.toggle_btn.setStyleSheet(self.map.btn_style)
+        self.toggle_btn.clicked.connect(self.toggle_arc)
+
+    def toggle_arc(self):
+        idx = self.stackedlayout.currentIndex()
+
+        if idx == 1 : 
+            idx = 0 
+        else: 
+            idx = 1
+
+        self.stackedlayout.setCurrentIndex(idx)
+        self.toggle_btn.raise_()
+        pass
+
+    def resizeEvent(self, a0):
+        super().resizeEvent(a0)
+
+
+        # Bottom Left configuration
+        margin = 0
+        bottom_y = self.height() - self.map.btn_h - margin  
+        
+        # Position buttons right next to each other (no extra padding)
+        # Starting from the left margin
+        
+        self.toggle_btn.move(self.width() - (self.map.btn_w), bottom_y)
+        
+        # Ensure UI stays on top
+        self.toggle_btn.raise_()
+
+    def set_state(self, lat, lon, hdg, alt):
+        """Send state information to child navigation widgets."""
+        # NaN protection
+        if any(math.isnan(x) for x in [lat, lon, hdg, alt]):
+            return 
+        self.map.set_state(lat,lon,hdg)
+        self.arc.set_state(lat,lon,hdg,alt)

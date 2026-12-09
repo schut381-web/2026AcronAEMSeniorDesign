@@ -1,12 +1,25 @@
 import jsbsim as jsb
+from pathlib import Path
 from .state_json import state_json
 from simcore.shared_state import controls, controls_lock
 
 JSBSIM_AIRCRAFT = "AAM_Vehicle"
 
+pth = Path('.')
+
+matches = list(pth.rglob("*FlightSim*"))
+
+if matches:
+    JSBDIRECTORY = matches[0].name
+else:
+    JSBDIRECTORY = '.'
+
+
 class PhysicsEngine:
     def __init__(self):
-        self.fdm = jsb.FGFDMExec('.')
+        self.fdm = jsb.FGFDMExec(JSBDIRECTORY)
+        self.fdm.set_debug_level(0)
+        self.fdm
         self.fdm.load_model(JSBSIM_AIRCRAFT)
         self.fdm.set_dt(1/120)
         self.dt = 1/120
@@ -16,7 +29,8 @@ class PhysicsEngine:
 
         if not initialized:
             raise RuntimeError("JSBSim failed to initialize initial conditions")
-    
+
+
     def apply_controls(self):
         with controls_lock:
             roll_cmd = controls["roll_cmd"]
@@ -43,7 +57,7 @@ class PhysicsEngine:
 
         self.fdm['ic/u-fps'] = 0.0            #Forward velocity (body frame) (ft/s)
         self.fdm['ic/v-fps'] = 0.0            #Horizontal velocty (body frame) (ft/s)
-        self.fdm['ic/w-fps'] = 0.0            #Vertical velocity (body frame) (ft/s)         
+        self.fdm['ic/w-fps'] = 0.0            #Vertical velocity (body frame) (ft/s)
         self.fdm['ic/p-rad_sec'] = 0.0        #Roll rate (rad/s)
         self.fdm['ic/q-rad_sec'] = 0.0        #Pitch rate (rad/s)
         self.fdm['ic/r-rad_sec'] = 0.0        #Yaw rate (rad/s)
@@ -64,4 +78,4 @@ class PhysicsEngine:
         """
         # Create a state_json object and immediately convert to dict
         return state_json(self.fdm).to_dict()
-        
+

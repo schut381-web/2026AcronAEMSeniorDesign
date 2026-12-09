@@ -2,13 +2,13 @@ from __future__ import annotations
 import sys
 import json
 import os
-from PyQt6.QtCore import Qt, QPointF, QRectF, QObject, pyqtProperty, pyqtSignal, QUrl
+from PyQt6.QtCore import Qt, QPointF, QRectF, QObject, pyqtSignal, QUrl
 from PyQt6.QtGui import QPainter, QColor, QPen, QFont
 from PyQt6.QtWidgets import (QApplication, QWidget, QMainWindow, QLabel, QGridLayout, QHBoxLayout, QVBoxLayout, QStackedLayout)
 from PyQt6.QtQuickWidgets import QQuickWidget
 
 from .widgets import *
-from .Map.map import Map
+from .Map_rework.map import Map, MapContainer
 from .ui_update_loop import UIUpdateLoop
 from .SyntheticVision.terrainbuild import Navigator
 from .route_panel import RoutePanel
@@ -19,14 +19,6 @@ import socketserver
 if not QApplication.instance():
     app = QApplication(sys.argv if sys.argv else ["python"])
 
-def start_tile_server():    # this is for the map
-    from ui.Map.map import MBTilesHandler
-    socketserver.TCPServer.allow_reuse_address = True
-    httpd = socketserver.TCPServer(("", 8000), MBTilesHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    return httpd
-
 # ==================== Main Window ====================
 class CockpitWindow(QMainWindow):
     def __init__(self):
@@ -34,9 +26,8 @@ class CockpitWindow(QMainWindow):
         self.resize(1280, 720)
 
         # --- WINDOW SETUP ---
-        self.setWindowTitle("eVTOL Glass – PyQt6")
+        self.setWindowTitle("eVTOL Glass - PyQt6")
         self.setStyleSheet("background:#000; color:#fff;")
-
 
         # =========================================================
         # LEFT PANEL (Attitude + 3D Terrain + Overlays)
@@ -55,9 +46,13 @@ class CockpitWindow(QMainWindow):
         # Create the Terrain View
         self.terrain_view = QQuickWidget(left)
             # Now self.nav_bridge exists, so this won't crash:
-        self.terrain_view.rootContext().setContextProperty("nav", self.nav_bridge)
-        self.terrain_view.rootContext().setContextProperty("runwayModel", runway_data)
+
+        if context:= self.terrain_view.rootContext():
+            context.setContextProperty("nav", self.nav_bridge)
+            context.setContextProperty("runwayModel", runway_data)
+        else: raise RuntimeError("TerrainView QQuickWidget does not exist")
         self.terrain_view.setSource(QUrl.fromLocalFile("ui/SyntheticVision/bigterrain.qml"))
+
         self.terrain_view.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
 
         # Create the Instruments
@@ -95,7 +90,7 @@ class CockpitWindow(QMainWindow):
             self.compass.raise_()
             self.vrate.raise_()
 
-        left.resizeEvent = lambda e: reposition_overlays()
+        left.resizeEvent = lambda a0: reposition_overlays()
 
         # Toggle terrain, press T to toggle terrain right now
         from PyQt6.QtGui import QShortcut, QKeySequence
@@ -109,8 +104,10 @@ class CockpitWindow(QMainWindow):
         right = QWidget()
         right.setStyleSheet("background:black;")
 
+
         # Widgets
-        self.map = Map()
+        self.map_container = MapContainer()
+        self.map = self.map_container.map
         self.vsi = VMap()
         self.RPM1 = SemicircleIndicator(label="PROP1")
         self.RPM2 = SemicircleIndicator(label="PROP2")
@@ -124,7 +121,7 @@ class CockpitWindow(QMainWindow):
         self.route = RoutePanel()
 
         # Parent them all to right side
-        self.map.setParent(right)
+        self.map_container.setParent(right)
         self.RPM1.setParent(right)
         self.RPM2.setParent(right)
         self.RPM3.setParent(right)
@@ -142,10 +139,10 @@ class CockpitWindow(QMainWindow):
         self.checklist.raise_()
         self.checklist.completed.connect(self.route.show)
 
-        # Widget placement
+        # # Widget placement
         def resize_right_layers():
             W, H = right.width(), right.height()
-            self.map.setGeometry(0, 0, int(W), int(H * 6/8) - 20)
+            self.map_container.setGeometry(0, 0, int(W), int(H * 6/8) - 20)
             self.RPM1.setGeometry(0, int(H*3/4), int(W), int(H/5.5))
             self.RPM2.setGeometry(int(W*1/5)+5, int(H*3/4), int(W), int(H/5.5))
             self.RPM3.setGeometry(0, int(H*3/4) + int(H/8), int(W), int(H/5.5))
@@ -157,10 +154,9 @@ class CockpitWindow(QMainWindow):
             self.route.setGeometry(int(W*6.5/10), int(H*12/16), W-int(W*6.5/10),H-int(H*12/16))
             self.checklist.setGeometry(int(W*6.5/10), int(H*12/16), W-int(W*6.5/10),H-int(H*12/16))
 
+        right.resizeEvent = lambda a0: resize_right_layers()
 
-        right.resizeEvent = lambda e: resize_right_layers()
-
-        # Put left panel on left and right panel on right
+        # # Put left panel on left and right panel on right
         central = QWidget()
         grid = QGridLayout(central)
         grid.setContentsMargins(6, 6, 6, 6)
@@ -192,7 +188,8 @@ class CockpitWindow(QMainWindow):
         # Update 3D Bridge
         self.nav_bridge.update_state(d["latitude_deg"], d["longitude_deg"], d["alt_ft"], d["pitch_deg"], d["hdg_deg"], d["roll_deg"])
 
-        self.map.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"])
+        # self.map.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"])
+        self.map_container.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"],d["alt_ft"])
         self.vsi.set_state(d["pitch_deg"], d["alt_ft"])
         self.RPM1.set_value(d["rotor_rpm"][0])
         self.RPM2.set_value(d["rotor_rpm"][2])
@@ -210,7 +207,18 @@ class CockpitWindow(QMainWindow):
             print(f"SVT Mode: {is_visible}") # If BG was visible, it's now SVT
 
 if __name__ == "__main__":
-    app = QApplication(sys.argv)
+    print("main running")
+        # Check if an instance already exists
+    app = QApplication.instance()
+
+    if app is None:
+        # No instance exists, create a new one
+        app = QApplication(sys.argv)
+    else:
+        # Use the existing instance
+        print("Using existing QApplication instance")
+
     window = CockpitWindow()
+    print("window created")
     window.show()
     sys.exit(app.exec())

@@ -1,0 +1,9 @@
+flask-cors==6.0.5
+jsbsim==1.2.3
+pip==24.0
+pip-chill==1.0.5
+pipreqs==0.5.0
+pygame==2.6.1
+pynput==1.8.1
+PyQt6-WebEngine==6.140.0
+tinycss2==1.5.1
