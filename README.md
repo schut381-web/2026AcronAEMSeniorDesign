@@ -1,4 +1,4 @@
-# eVTOL Flight Simulator — Senior Design 2026
+# eVTOL Flight Simulator — Senior Design 2025, Modified 2026
 
 A Python-based flight simulation environment integrating a custom graphical interface, JSBSim-based physics, and a modular architecture designed to support hybrid AI-copilot development.
 
@@ -176,7 +176,7 @@ Contains:
 
 - Attitude indicator
 - Speed and altitude tapes
-- [Map](FlightSim/ui/Map/ReadMe.md)
+- [Map](FlightSim/ui/Map_rework/ReadMe.md)
 - [SyntheticVision](FlightSim/ui/SyntheticVision/ReadMe.md)
 - Gauges
 - and more
@@ -200,6 +200,7 @@ It may be necessary to restart your computer after this.
 pip install -r requirements.txt
 ```
 
+You may also have to install Flask or other dependencies that pip can't find.
 
 
 ## Visual Studio Code

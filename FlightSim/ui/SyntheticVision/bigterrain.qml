@@ -6,15 +6,15 @@ View3D {
     id: mainView
     anchors.fill: parent
 
-    environment: ExtendedSceneEnvironment { 
-        clearColor: "#4061ac" 
-        backgroundMode: SceneEnvironment.Color 
+    environment: ExtendedSceneEnvironment {
+        clearColor: "#4061ac"
+        backgroundMode: SceneEnvironment.Color
 
         fog: Fog {
             enabled: true
-            color: "#4061ac" 
+            color: "#4061ac"
             depthEnabled: true
-            depthNear: 500000 
+            depthNear: 500000
             depthFar: 5000000
             density: 1
             depthCurve: 3
@@ -35,17 +35,17 @@ View3D {
     }
 
     // --- LIGHTING ---
-    DirectionalLight { 
-        eulerRotation.x: -30 
+    DirectionalLight {
+        eulerRotation.x: -30
         brightness: 3
     }
-    
+
 
     // --- COORDINATE MATH ---
-    readonly property real refLat: 45.0  
-    readonly property real refLon: -93.0 
+    readonly property real refLat: 45.0
+    readonly property real refLon: -93.0
     readonly property real mPerLat: 111120.0
-    readonly property real mPerLon: 80000.0 
+    readonly property real mPerLon: 80000.0
 
     function getPos(lat, lon, ele) {
         let xMeters = (lon - refLon) * mPerLon;
@@ -57,30 +57,30 @@ View3D {
     }
 
     Model {
-        position: Qt.vector3d(0, 186, 0) 
-        scale: Qt.vector3d(80000.0 * 2 , 259, 111120.0 * 2) 
+        position: Qt.vector3d(0, 186, 0)
+        scale: Qt.vector3d(80000.0 * 2 , 259, 111120.0 * 2)
 
         geometry: HeightFieldGeometry {
-            source: "MSP_map_scaled.png"
+            source: "Minneapolis_HeightMap.png"
             smoothShading: true
         }
 
         materials: [
             PrincipledMaterial {
-                baseColor: "#4b9642"
-                baseColorMap: Texture { source: "MSP_map_scaled_colors.png" }
+                baseColor: "#40b832"
+                baseColorMap: Texture { source: "viz.SRTMGL1_color-relief_thumbnail.png" }
 
                 // Water mask
                 //  use the emissive channel to show water
                 emissiveMap: Texture { source: "invertedwatermask.png" }
-                emissiveFactor: Qt.vector3d(0.01, 0.02, 0.15) 
+                emissiveFactor: Qt.vector3d(0.01, 0.02, 0.15)
 
                 // High reflectivity
                 metalnessMap: Texture { source: "invertedwatermask.png" }
-                metalness: 0.7 
+                metalness: 0.7
 
                 roughnessMap: Texture { source: "invertedwatermask.png" }
-                roughness: 0.05 
+                roughness: 0.05
 
                 specularAmount: 0.8
                 specularTint: Qt.vector3d(0.8, 0.9, 1.0)
@@ -90,7 +90,7 @@ View3D {
 
     // --- RUNWAY & AIRPORT RENDERER ---
     Repeater3D {
-        model: runwayModel 
+        model: runwayModel
 
         delegate: Node {
             id: runwayNode
@@ -117,7 +117,7 @@ View3D {
             // AIRPORT CENTER MARKERS
             // Model {
             //     visible: modelData.type === "airport_center"
-            //     geometry: SphereGeometry { radius: 8000 } 
+            //     geometry: SphereGeometry { radius: 8000 }
             //     materials: [
             //         PrincipledMaterial {
             //             baseColor: "cyan"

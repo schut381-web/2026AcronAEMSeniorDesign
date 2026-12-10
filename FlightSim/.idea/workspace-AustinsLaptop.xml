@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="ALL" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="f2b175ea-0647-49e9-a399-c7db435c18b4" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/navigation/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/navigation/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/navigation/planner.py" beforeDir="false" afterPath="$PROJECT_DIR$/navigation/planner.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/navigation/query_model.py" beforeDir="false" afterPath="$PROJECT_DIR$/navigation/query_model.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ui/route_panel.py" beforeDir="false" afterPath="$PROJECT_DIR$/ui/route_panel.py" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/.." />
+  </component>
+  <component name="McpProjectServerCommands">
+    <commands />
+    <urls />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.6118232717881888" />
+      <entry key="MS500" value="4.8653289866251725" />
+      <entry key="S2" value="14.041024099151798" />
+      <entry key="S5" value="24.531707244135056" />
+      <entry key="S10" value="33.04078114237498" />
+      <entry key="S30" value="44.83966144963627" />
+      <entry key="S60" value="49.721671957789184" />
+      <entry key="M2" value="52.67325358178546" />
+      <entry key="M5" value="58.01737893244538" />
+      <entry key="M10" value="84.00130868115619" />
+      <entry key="M15" value="130.0531902365825" />
+      <entry key="M30" value="311.0954898978613" />
+      <entry key="H1" value="695.5326971577185" />
+      <entry key="H2" value="1457.5366614757506" />
+      <entry key="H4" value="2505.0803677683402" />
+      <entry key="D1" value="4374.387697516122" />
+      <entry key="W1" value="4860.517420239382" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="1.386E-320" />
+      <entry key="S10" value="1.1771475623350827E-160" />
+      <entry key="S30" value="4.9009127306192785E-54" />
+      <entry key="S60" value="2.213800517350037E-27" />
+      <entry key="M2" value="4.7051041618119864E-14" />
+      <entry key="M5" value="4.666891422393874E-6" />
+      <entry key="M10" value="0.002160298919685422" />
+      <entry key="M15" value="0.01671126139019964" />
+      <entry key="M30" value="0.12927204411704782" />
+      <entry key="H1" value="0.3595442171931658" />
+      <entry key="H2" value="0.5996200606994126" />
+      <entry key="H4" value="0.7743513806402045" />
+      <entry key="D1" value="0.9582739437842774" />
+      <entry key="W1" value="0.9939297008756113" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="1.528180257975184" />
+      <entry key="MS500" value="4.810994026247663" />
+      <entry key="S2" value="14.002346181757952" />
+      <entry key="S5" value="24.50429318522063" />
+      <entry key="S10" value="33.0217652739776" />
+      <entry key="S30" value="44.83055179736187" />
+      <entry key="S60" value="49.716505839800185" />
+      <entry key="M2" value="52.67048239941566" />
+      <entry key="M5" value="58.01615445735651" />
+      <entry key="M10" value="84.00250634507951" />
+      <entry key="M15" value="130.0686954002874" />
+      <entry key="M30" value="311.22276488304965" />
+      <entry key="H1" value="695.8899359108536" />
+      <entry key="H2" value="1458.134199793117" />
+      <entry key="H4" value="2505.8530543261927" />
+      <entry key="D1" value="4375.345474168616" />
+      <entry key="W1" value="4861.511269667548" />
+    </decayedShown>
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 5,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3LFSsFPM2LTFevubGgwzgXRl10c" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.python.exe.executor&quot;: &quot;Run&quot;,
+    &quot;Python.python3.exe.executor&quot;: &quot;Run&quot;,
+    &quot;Python.run_sim.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/austi/OneDrive/Desktop/School/AcronAEMSeniorDesign-main/FlightSim&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;ml.llm.LLMThirdPartyAiProvidersConfigurable&quot;,
+    &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;
+  }
+}</component>
+  <component name="RunManager">
+    <configuration name="run_sim" type="PythonConfigurationType" factoryName="Python" nameIsGenerated="true">
+      <module name="FlightSim" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <option name="DEBUG_JUST_MY_CODE" value="false" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="RUN_TOOL" value="" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/run_sim.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-python-sdk-73a66231627c-5bd6d13a2a75-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-262.10968.92" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="f2b175ea-0647-49e9-a399-c7db435c18b4" name="Changes" comment="" />
+      <created>1793048528391</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1793048528391</updated>
+      <workItem from="1793048529454" duration="427000" />
+      <workItem from="1793048984719" duration="2531000" />
+      <workItem from="1793052055430" duration="805000" />
+      <workItem from="1793139793631" duration="1404000" />
+      <workItem from="1793141207126" duration="71000" />
+      <workItem from="1793141358746" duration="12000" />
+      <workItem from="1793152657557" duration="3847000" />
+      <workItem from="1793825178289" duration="2025000" />
+      <workItem from="1794364417778" duration="8961000" />
+      <workItem from="1794425351934" duration="4186000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/FlightSim$python_exe.coverage" NAME="run_sim Coverage Results" MODIFIED="1793162063642" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/FlightSim$run_sim.coverage" NAME="run_sim Coverage Results" MODIFIED="1794370927966" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+  </component>
+</project>

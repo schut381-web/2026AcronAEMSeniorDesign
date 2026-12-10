@@ -10,7 +10,9 @@ class state_json:
 
     def __init__(self, fdm):
         self.fdm = fdm
-
+        # Convert JSBSim's local latitude/longitude frame to map coordinates.
+        # This reference point is also the route planner's default origin.
+        map_reference = [44.6259852, -93.222785]  # KLVN
         # --- Simulation time ---
         self.time_sec = self.fdm['simulation/sim-time-sec']     #Sim time (sec)
         #print(f"Time: {self.time_sec:6.2f} sec")             #USED FOR TESTING, DELETE WHEN DONE
@@ -21,8 +23,8 @@ class state_json:
         self.yaw_deg   = fdm['attitude/psi-deg']        #Yaw angle (deg)
 
         # --- Position ---
-        self.lat_deg = fdm['position/lat-geod-deg'] + 44.725801    #Geodetic latitude (deg)
-        self.lon_deg = fdm['position/long-gc-deg'] -93.075866     #Geocentric longitude (deg)
+        self.lat_deg = fdm['position/lat-geod-deg'] + map_reference[0]
+        self.lon_deg = fdm['position/long-gc-deg'] + map_reference[1]
         self.alt_ft  = fdm['position/h-agl-ft']         #Height above ground level (ft)
 
         # --- Velocities ---
@@ -40,7 +42,7 @@ class state_json:
 
         # --- Propulsion ---
                 # --- Rotor RPMs ---
-        self.rotor_rpm = [      #Individual rotor rpms 
+        self.rotor_rpm = [      #Individual rotor rpms
             self.fdm[f'propulsion/engine[{i}]/propeller-rpm']
             for i in range(4)
         ]
@@ -119,7 +121,7 @@ class state_json:
                 "range_nm": self.range_nm,
             },
         }
-    
+
     def to_ui_dict(self):
         return {
             # Attitude
@@ -128,12 +130,16 @@ class state_json:
             "hdg_deg": self.yaw_deg,
 
             # Position / motion
-            "latitude_deg": self.lat_deg,      
+            "latitude_deg": self.lat_deg,
             "longitude_deg": self.lon_deg,
 
             "alt_ft": self.alt_ft,
             "tas_kt": self.tas_kt,
             "vrate_fps": self.v_down_fps,
+            # ACRON: Expose forward, right, and down velocity (ft/s) to the FPV.
+            "u_fps": self.u_fps,
+            "v_fps": self.v_fps,
+            "w_fps": self.w_fps,
 
             # Propulsion
             "rotor_powers_kw": self.rotor_powers_kw,
