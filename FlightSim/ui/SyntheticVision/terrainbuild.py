@@ -66,6 +66,8 @@ class TerrainApp(QQuickView):
             print(f"Error loading runways.json: {e}")
 
         # 2. Inject context properties
+
+
         if context:=self.rootContext():
             context.setContextProperty("nav", self.nav)
             context.setContextProperty("runwayModel", runway_data)

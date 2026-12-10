@@ -6,7 +6,6 @@ from simcore.shared_state import controls, controls_lock
 JSBSIM_AIRCRAFT = "AAM_Vehicle"
 
 # JSBSim needs the directory containing its aircraft/ and engine/ data.
-# Resolve it from this file so launcher's working directory does not matter.
 JSBDIRECTORY = str(Path(__file__).resolve().parent.parent)
 
 

@@ -33,7 +33,7 @@ center_lon, center_lat, zoom_default = -93.278, 44.943, 12.0
 # MBTiles HTTP SERVER
 # =====================
 class MBTilesHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format, *args): return 
+    def log_message(self, format, *args): return
     def do_GET(self):
         path = unquote(self.path)
         if path.startswith("/tiles/") and path.endswith(".pbf"):
@@ -41,7 +41,7 @@ class MBTilesHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 z, x = int(parts[1]), int(parts[2])
                 y = int(parts[3].replace(".pbf",""))
-                y_tms = (1 << z) - 1 - y 
+                y_tms = (1 << z) - 1 - y
                 conn = sqlite3.connect(MBTILES_PATH)
                 cur = conn.cursor()
                 cur.execute("SELECT tile_data FROM map WHERE zoom_level=? AND tile_column=? AND tile_row=?", (z, x, y_tms))
@@ -114,23 +114,52 @@ class MapOverlay(QWidget):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.heading = 0.0      
-        self.map_bearing = 0.0  
+        self.heading = 0.0
+        self.map_bearing = 0.0
         self.zoom = zoom_default
         self.lat = center_lat
         self.is_north_up = True
-        
+        self.selected_heading = None
+
         # --- FIXED UI SETTINGS ---
         self.RING_RADIUS_PX = 200  # The circle will always be 200px on screen
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        
+
         cx, cy = self.width() / 2, self.height() / 2
+        self.RING_RADIUS_PX = min(200.0, max(20.0, (min(self.width(), self.height()) - 60) / 2))
         self.draw_fixed_range_circle(painter, cx, cy)
+        self.draw_heading_bug(painter, cx, cy)
         self.draw_aircraft(painter, cx, cy)
         self.draw_north_arrow(painter)
+
+    def draw_heading_bug(self, painter, cx, cy):
+        # ACRON: Use map bearing to place the heading bug and ticks in both map orientations.
+        radius = self.RING_RADIUS_PX
+        def point(deg, r):
+            angle = math.radians(deg - self.map_bearing)
+            return QPointF(cx + math.sin(angle) * r, cy - math.cos(angle) * r)
+        painter.save()
+        painter.setPen(QPen(QColor(255, 255, 255, 200), 1))
+        painter.setFont(QFont("Consolas", 9))
+        for heading in range(0, 360, 30):
+            painter.drawLine(point(heading, radius - 5), point(heading, radius))
+            pos = point(heading, radius + 14)
+            label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(heading, str(heading))
+            painter.drawText(QRect(int(pos.x()-14), int(pos.y()-9), 28, 18),
+                             Qt.AlignmentFlag.AlignCenter, label)
+        if self.selected_heading is not None and math.isfinite(self.selected_heading):
+            selected = self.selected_heading
+            painter.setPen(QPen(QColor(255, 0, 255), 2))
+            painter.setBrush(QColor(255, 0, 255))
+            painter.drawPolygon(QPolygonF([
+                point(selected, radius - 16),
+                point(selected - 3, radius + 2),
+                point(selected + 3, radius + 2)
+            ]))
+        painter.restore()
 
     def draw_fixed_range_circle(self, painter, cx, cy):
         """Draws a circle that stays the same size on screen, but updates the NM label."""
@@ -142,10 +171,10 @@ class MapOverlay(QWidget):
                                 # maybe it was radius instead of diameter or something
 
         meters_per_pixel = (156543.03 * math.cos(math.radians(self.lat))) / (2 ** self.zoom) * correctionfactor
-        
+
         # 2. Total meters covered by our fixed pixel radius
         total_meters = meters_per_pixel * self.RING_RADIUS_PX
-        
+
         # 3. Convert meters to Nautical Miles (1 NM = 1852 meters)
         current_nm = total_meters / 1852.0
 
@@ -153,7 +182,7 @@ class MapOverlay(QWidget):
         # Draw the ring
         painter.setPen(QPen(QColor(255, 255, 255, 200), 1.5))
         painter.drawEllipse(QPointF(cx, cy), self.RING_RADIUS_PX, self.RING_RADIUS_PX)
-        
+
         # Draw the dynamic label (rounded to 1 decimal)
         painter.setPen(QColor(255, 255, 255))
         painter.setFont(QFont("Consolas", 10, QFont.Weight.Bold))
@@ -167,34 +196,34 @@ class MapOverlay(QWidget):
         # 2. Setup Label and Font
         painter.setFont(QFont("Consolas", 10, QFont.Weight.Bold))
         label = f"{current_nm:.1f} NM"
-        
+
         # 3. Get text dimensions and add padding
         metrics = painter.fontMetrics()
         raw_text_rect = metrics.boundingRect(label)
         padding_h = 4
         padding_v = 2
-        
+
         # Calculate box size
         box_w = raw_text_rect.width() + (padding_h * 2)
         box_h = raw_text_rect.height() + (padding_v * 2)
-        
+
         # 4. Center the box ON the line
         # Subtract half the width/height so the box center is on the circle edge
         final_box = QRect(
-            int(target_x - (box_w / 2)), 
-            int(target_y - (box_h / 2)), 
-            box_w, 
+            int(target_x - (box_w / 2)),
+            int(target_y - (box_h / 2)),
+            box_w,
             box_h
         )
 
         # 5. Draw Rounded Black Box with White Outline
-        painter.setBrush(QColor(0, 0, 0))        
-        painter.setPen(QPen(QColor(255, 255, 255), 1)) 
+        painter.setBrush(QColor(0, 0, 0))
+        painter.setPen(QPen(QColor(255, 255, 255), 1))
         # Draw with 5px corner radius
         painter.drawRoundedRect(final_box, 5, 5)
 
         # 6. Draw Text centered in that box
-        painter.setPen(QColor(255, 255, 255)) 
+        painter.setPen(QColor(255, 255, 255))
         painter.drawText(final_box, Qt.AlignmentFlag.AlignCenter, label)
         painter.restore()
 
@@ -203,7 +232,7 @@ class MapOverlay(QWidget):
         painter.translate(cx, cy)
         if self.is_north_up:
             painter.rotate(self.heading)
-        
+
         pointer = QPolygonF([QPointF(-8, 12), QPointF(8, 12), QPointF(0, -12)])
         painter.setBrush(QColor(255, 255, 255))
         painter.setPen(QPen(Qt.GlobalColor.black, 1))
@@ -212,12 +241,12 @@ class MapOverlay(QWidget):
 
     def draw_north_arrow(self, painter):
         painter.save()
-        painter.translate(50, 60) 
-        
+        painter.translate(50, 60)
+
         # 1. Rotate and draw the arrow
         painter.save() # Save state before arrow rotation
         painter.rotate(-self.map_bearing)
-        
+
         painter.setPen(QPen(Qt.GlobalColor.black, 1))
         painter.setBrush(QColor(255, 255, 255))
         painter.drawPolygon(QPolygonF([
@@ -231,11 +260,11 @@ class MapOverlay(QWidget):
         # 2. Draw the "N" (Now it's upright because of the restore)
         painter.setPen(QColor(0, 0, 0))
         painter.setFont(QFont("Arial", 11, QFont.Weight.Bold))
-        
+
         # Centered on the same pivot point, but ignoring map rotation
-        text_rect = QRect(-20, -20, 40, 40) 
+        text_rect = QRect(-20, -20, 40, 40)
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, "N")
-        
+
         painter.restore()
 
 class Map(QWidget):
@@ -246,12 +275,12 @@ class Map(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        
+
         self.view = QWebEngineView()
         s = self.view.settings()
         s.setAttribute(s.WebAttribute.LocalContentCanAccessRemoteUrls, True)
         s.setAttribute(s.WebAttribute.LocalContentCanAccessFileUrls, True)
-        
+
         self.view.load(QUrl.fromLocalFile(str(HTML_FILE)))
         layout.addWidget(self.view)
 
@@ -259,14 +288,14 @@ class Map(QWidget):
         self.setup_buttons()
 
     def setup_buttons(self):
-        # Shared Style: Uniform sizing and removed right borders for a "joined" look 
+        # Shared Style: Uniform sizing and removed right borders for a "joined" look
         # (optional: if you want a gap, add 'margin-right: 2px;')
         btn_style = """
             QPushButton {
-                background-color: black; 
-                color: white; 
+                background-color: black;
+                color: white;
                 border: 1px solid white;
-                font-weight: bold; 
+                font-weight: bold;
                 font-family: Consolas, monospace;
             }
             QPushButton:pressed {
@@ -295,11 +324,11 @@ class Map(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.overlay.setGeometry(0, 0, self.width(), self.height())
-        
+
         # Bottom Left configuration
         margin = 0
         bottom_y = self.height() - self.btn_h - margin
-        
+
         # Position buttons right next to each other (no extra padding)
         # Starting from the left margin
         self.nubutton.move(margin, bottom_y)
@@ -311,7 +340,7 @@ class Map(QWidget):
         self.nubutton.raise_()
         self.plusbutton.raise_()
         self.minusbutton.raise_()
-    
+
 
     def toggle_north_up(self):
         self.north_up = not self.north_up
@@ -319,30 +348,36 @@ class Map(QWidget):
         self.nubutton.setText("North Up" if self.north_up else "Track Up")
         self.overlay.update()
 
-    def zoom_in(self): 
+    def zoom_in(self):
         self.current_zoom = min(20, self.current_zoom + 0.5)
         self.overlay.update()
 
-    def zoom_out(self): 
+    def zoom_out(self):
         self.current_zoom = max(1, self.current_zoom - 0.5)
         self.overlay.update()
 
     def set_state(self, lat, lon, hdg):
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg]):
-            return 
+            return
 
         self.overlay.heading = hdg
         self.overlay.zoom = self.current_zoom
         self.overlay.lat = lat
-        
+
         map_hdg = 0 if self.north_up else hdg
         self.overlay.map_bearing = map_hdg
-        
+
         # Use standard values to ensure JS doesn't break
         js_code = f"if(window.updateMap) {{ window.updateMap({lat}, {lon}, {map_hdg}, {self.current_zoom}); }}"
         self.view.page().runJavaScript(js_code)
         self.overlay.update()
+
+    def set_selected_heading(self, heading):
+        heading = float(heading)
+        if math.isfinite(heading):
+            self.overlay.selected_heading = heading % 360.0
+            self.overlay.update()
 
 if __name__ == "__main__": # starts the window or something I dont understand
     server = start_server()
@@ -351,22 +386,22 @@ if __name__ == "__main__": # starts the window or something I dont understand
     app = QApplication(sys.argv)
     window = QMainWindow()
     window.resize(1024, 768)
-    
+
     map_widget = Map()
     window.setCentralWidget(map_widget)
     window.show()
-    
+
     # Test simulation
     test_hdg = 0
     def sim_update():
         global test_hdg
         test_hdg = (test_hdg + 1) % 360
         map_widget.set_state(center_lat, center_lon, test_hdg)
-    
+
     timer = QTimer()
     timer.timeout.connect(sim_update)
-    timer.start(50) 
-    
+    timer.start(50)
+
     try:
         sys.exit(app.exec())
     finally:
