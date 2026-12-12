@@ -149,8 +149,8 @@
 
     <pid name="fcs/cmdYaw_rps">
       <input>fcs/errYaw_rps</input>
-      <kp>0.300</kp>
-      <ki>0.100</ki>
+      <kp>2.000</kp>  <!-- was 0.300: tuned so yaw stops cleanly (no runaway spin) -->
+      <ki>0.020</ki>  <!-- was 0.100 -->
       <kd>0.000</kd>
     </pid>
   </channel>
