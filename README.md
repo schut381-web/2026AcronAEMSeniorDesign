@@ -38,20 +38,19 @@ The implementation uses Python, PyQt6, and JSBSim, with an emphasis on clean sep
 │    ├── main_window.py        # Assembles UI layout and connects callbacks
 │    ├── ui_update_loop.py     # Periodic refresh of UI from shared state
 │    ├── widgets.py            # Custom flight instruments and controls
-│    └── __init__.py
-     +-- route_panel.py    # Query controls, background worker, result display
+│    ├──  __init__.py
+     └──route_panel.py    # Query controls, background worker, result display
 |
 +-- navigation/
-|   +-- __init__.py       # Python package marker
-|   +-- database.py       # Loads and validates airport records
-|   +-- query_model.py    # Ollama destination and waypoint generation
-|   +-- python_query_model.py # Local destination resolution and A* waypoint generation
-|   +-- planner.py        # Calculates distances, validates coordinates, packages routes
-|   +-- route_state.py    # Shares the latest accepted waypoints in memory
-|   +-- test_planner.py   # Automated tests with mocked Ollama responses
-|   +-- README.md         # Navigation documentation
-|   +-- Ollama Stuff      # Separate setup/reference notes
-|
+|   ├──  __init__.py       # Python package marker
+|   ├── database.py       # Loads and validates airport records
+|   ├──  query_model.py    # Ollama destination and waypoint generation
+|   ├──  python_query_model.py # Local destination resolution and A* waypoint generation
+|   ├──  planner.py        # Calculates distances, validates coordinates, packages routes
+|   ├──  route_state.py    # Shares the latest accepted waypoints in memory
+|   ├──  test_planner.py   # Automated tests with mocked Ollama responses
+|   ├──  README.md         # Navigation documentation
+|   └── Ollama Stuff      # Separate setup/reference notes
 ```
 
 ---
