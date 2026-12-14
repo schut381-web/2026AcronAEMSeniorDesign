@@ -1,6 +1,6 @@
 from .server import app
 from PyQt6.QtWidgets import QApplication, QWidget, QMainWindow, QPushButton, QStackedLayout
-import sys,os,math
+import os,math
 from pathlib import Path
 
 from .mapWidget import Map
@@ -11,11 +11,7 @@ from .arcNavWidget import ARCnav
 tile_server_url = "http://127.0.0.1:5000/tiles/{z}/{x}/{y}.pbf"
 attribution = "Local Tile Server"
 
-filepath = Path('.')
-
-for file_path in filepath.rglob("Map_rework/map.html"):
-    HTML_FILE = os.path.abspath(file_path)
-    print(HTML_FILE,file=sys.stderr)
+HTML_FILE = str(Path(__file__).resolve().with_name("map.html"))
 
 center = [44.6259852, -93.222785, 12.0]  # KLVN, matching the route origin
 zoom = 12.0
@@ -88,6 +84,21 @@ class MapContainer(QWidget):
             return 
         self.map.set_state(lat,lon,hdg)
         self.arc.set_state(lat,lon,hdg,alt)
+
+    def set_selected_heading(self, heading):
+        self.arc.set_selected_heading(heading)
+
+    def set_heading_bug(self, heading):
+        self.arc.set_heading_bug(heading)
+
+    def has_waypoints(self):
+        return bool(self.arc.waypoints)
+
+    def active_waypoint_heading(self):
+        active = self.arc._first_unreached_waypoint()
+        if active is None:
+            return None
+        return self.arc.waypoint_hdg
 
     def set_route(self, result):
         """Queue routes while the ARC view is hidden to avoid painting it offscreen."""

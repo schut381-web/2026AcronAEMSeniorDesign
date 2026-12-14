@@ -35,6 +35,8 @@ class ARCnav(QWidget):
 
         self.range_idx = 0
         self.heading = 0.0
+        self.selected_heading = None
+        self.heading_bug = None
         self.waypoint_alt = 0
         self.waypoint_hdg = 0
         self.alt = 0
@@ -81,12 +83,45 @@ class ARCnav(QWidget):
         
         self.waypoints = file.get("waypoints", [])
         self.waypoint_reached = [False] * len(self.waypoints)
+        self.active_waypoint_idx = 0
+        self._update_active_waypoint()
 
     def dev_fxn(self):
-        """Toggle the first route waypoint's reached state for development."""
-        if self.waypoint_reached:
-            self.waypoint_reached[0] = not self.waypoint_reached[0]
-            self.update()
+        """Advance to the next waypoint; reset to the first after the last."""
+        active = self._first_unreached_waypoint()
+        if active is None:
+            self.waypoint_reached = [False] * len(self.waypoints)
+            self.active_waypoint_idx = 0
+        else:
+            self.waypoint_reached[active] = True
+            next_active = self._first_unreached_waypoint()
+            if next_active is None and self.waypoints:
+                self.waypoint_reached = [False] * len(self.waypoints)
+                next_active = 0
+            self.active_waypoint_idx = next_active or 0
+        self._update_active_waypoint()
+        self.update()
+
+    def _first_unreached_waypoint(self):
+        return next(
+            (index for index, reached in enumerate(self.waypoint_reached) if not reached),
+            None,
+        )
+
+    def _update_active_waypoint(self):
+        """Refresh heading, range, and altitude for the active waypoint."""
+        active = self._first_unreached_waypoint()
+        if active is None:
+            self.waypoint_hdg = self.heading % 360.0
+            self.waypoint_rng = 0.0
+            self.waypoint_alt = 0.0
+            return
+        self.active_waypoint_idx = active
+        waypoint = self.waypoints[active]
+        distance, _, bearing = self.calculate_waypoint_range(*waypoint["coord"])
+        self.waypoint_hdg = float(bearing)
+        self.waypoint_rng = float(distance)
+        self.waypoint_alt = float(waypoint.get("alt", 0))
 
     def set_route(self, route):
         """Load generated route waypoints into the ARC display format."""
@@ -100,6 +135,7 @@ class ARCnav(QWidget):
             for index, point in enumerate(points)
         ]
         self.waypoint_reached = [False] * len(self.waypoints)
+        self.active_waypoint_idx = 0
         self.waypoint_alt = 0
         self.waypoint_hdg = 0
         self.waypoint_rng = 0
@@ -112,6 +148,24 @@ class ARCnav(QWidget):
                 (index for index, distance in enumerate(self.ranges) if distance >= farthest_nm),
                 len(self.ranges) - 1,
             )
+        self._update_active_waypoint()
+        self.update()
+
+    def set_selected_heading(self, heading):
+        try:
+            heading = float(heading)
+        except (TypeError, ValueError):
+            return
+        if math.isfinite(heading):
+            self.selected_heading = heading % 360.0
+            self.update()
+
+    def set_heading_bug(self, heading):
+        try:
+            heading = float(heading)
+        except (TypeError, ValueError):
+            heading = float("nan")
+        self.heading_bug = heading % 360.0 if math.isfinite(heading) else None
         self.update()
         
     def paintEvent(self, a0):
@@ -119,13 +173,14 @@ class ARCnav(QWidget):
         
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        cx, cy = self.width()/2, self.height()/2
-        r = max(1, (min(self.width(), self.height()) - 80)/8)
+        cx = self.width() / 2
+        r = max(1, self.height() / 5)
+        cy = self.height() * 5 / 6 + 0.5 * r
         
         num_arcs = 4
 
         for i in range(1,num_arcs+1):  
-            self.draw_arc(painter,cx,cy,r,i,360)
+            self.draw_arc(painter, cx, cy, r, i, None if i == num_arcs else 10, 135)
 
         self.draw_range_labels(painter,int(cx),int(cy),int(r),num_arcs)
         self.draw_hdg_markers(painter,cx,cy,r)
@@ -144,56 +199,82 @@ class ARCnav(QWidget):
         painter.drawPolygon(pointer)
         painter.restore()
 
-    def draw_arc(self,painter: QPainter,cx,cy,r,s: int,angle):
+    def draw_arc(self, painter: QPainter, cx, cy, r, scale: int,
+                 dash_size: int | None, angle: float):
         painter.save()
-        if s < 4:
-            pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.DashLine)
-            pen.setDashPattern([8,4])
+        if dash_size is None:
+            pen = QPen(QColor(255, 255, 255, 200), 1.5, Qt.PenStyle.SolidLine)
+            arc_angle = angle
         else:
-            pen = QPen(QColor(255,255,255,200),1.5,Qt.PenStyle.SolidLine)
-        alenpx = int(angle*16)
-        apx = int((180*16-alenpx)/2)
-    
+            pen = QPen(QColor(255, 255, 255, 200), 1.5, Qt.PenStyle.DashLine)
+            arc_length = 2 * math.pi * r * scale * angle / 360
+            repeats = max(1, round((arc_length - dash_size) / (1.5 * dash_size)))
+            arc_angle = (repeats * dash_size * 1.5 + dash_size) / (2 * math.pi * r * scale) * 360
+            pen.setDashPattern([dash_size, 0.5 * dash_size])
+        alenpx = int(arc_angle * 16)
+        apx = int((180 * 16 - alenpx) / 2)
         painter.setPen(pen)
-        painter.drawArc(QRectF(cx-r*s,cy-r*s,2*r*s,2*r*s),apx,alenpx)
+        painter.drawArc(QRectF(cx-r*scale, cy-r*scale, 2*r*scale, 2*r*scale), apx, alenpx)
         painter.restore()
 
     def draw_range_labels(self, painter: QPainter, cx:int, cy:int, r:int , num:int):
-        for i in range(1,num+1):
+        half_angle = math.radians(67.5)
+        for i in range(1, num + 1):
             rangeval = f'{i/num*self.ranges[self.range_idx]:.1f}'
-            painter.save()
-            painter.setPen(QPen(QColor(LIGHTBLUECOLOR)))
-            painter.setFont(QFont("Arial",12,700))
-            painter.drawText(QPointF(cx + i*r - 24, cy + 16), rangeval)
-            painter.restore()
+            radius = i * r
+            for angle in (-half_angle, half_angle):
+                x = cx + radius * math.sin(angle)
+                y = cy - radius * math.cos(angle)
+                painter.setPen(QPen(QColor(LIGHTBLUECOLOR)))
+                painter.setFont(QFont("Arial", 12, QFont.Weight.Bold))
+                painter.drawText(QPointF(x - 20, y + 5), rangeval)
 
     def draw_hdg_markers(self, painter:QPainter, cx, cy, r):
         lines: list[QLineF] = []
         heading = self.heading % 360
-        tick_length = 20
-        label_radius = 4*r + 2*tick_length
+        tick_length = 12
+        outer_radius = 4 * r
+        label_radius = outer_radius + 18
+        for relative_heading in range(-60, 61, 10):
+            angle = math.radians(relative_heading)
+            x_outer = cx + outer_radius * math.sin(angle)
+            y_outer = cy - outer_radius * math.cos(angle)
+            x_inner = cx + (outer_radius + tick_length) * math.sin(angle)
+            y_inner = cy - (outer_radius + tick_length) * math.cos(angle)
+            lines.append(QLineF(x_inner, y_inner, x_outer, y_outer))
 
-        # Keep the current heading at the top and label the full compass ring.
-        for compass_heading in range(0, 360, 10):
-            plotting_angle = math.radians((heading - compass_heading + 90) % 360)
-            x_outer = cx + 4*r*math.cos(plotting_angle)
-            y_outer = cy - 4*r*math.sin(plotting_angle)
-            x_inner = cx + (4*r + tick_length)*math.cos(plotting_angle)
-            y_inner = cy - (4*r + tick_length)*math.sin(plotting_angle)
-            lines.append(QLineF(x_inner,y_inner,x_outer,y_outer))
-
-            text = str(compass_heading)
-            metrics = self.fontMetrics()
-            rect = metrics.boundingRect(text)
-            x_text = cx + label_radius*math.cos(plotting_angle)
-            y_text = cy - label_radius*math.sin(plotting_angle)
-            w = rect.width()/2
-            h = rect.height()/2
-            painter.drawText(QPointF(x_text-w, y_text+h), text)
+            label = str(int((heading + relative_heading) % 360))
+            rect = self.fontMetrics().boundingRect(label)
+            x_text = cx + label_radius * math.sin(angle)
+            y_text = cy - label_radius * math.cos(angle)
+            painter.drawText(QPointF(x_text - rect.width()/2, y_text + rect.height()/2), label)
 
         painter.save()
         painter.drawLines(lines) # type: ignore
-        
+        # Show the MCP selected heading in green and physical heading bug in cyan.
+        for target, color in (
+            (self.selected_heading, QColor(LIGHTGREENCOLOR)),
+            (self.heading_bug, QColor(LIGHTBLUECOLOR)),
+        ):
+            if target is None or not math.isfinite(target):
+                continue
+            relative = (target - heading + 180.0) % 360.0 - 180.0
+            if abs(relative) > 67.5:
+                continue
+            angle = math.radians(relative)
+            marker_radius = outer_radius + 6
+            tip = QPointF(cx + marker_radius * math.sin(angle),
+                          cy - marker_radius * math.cos(angle))
+            base = QPointF(cx + (marker_radius - 12) * math.sin(angle),
+                           cy - (marker_radius - 12) * math.cos(angle))
+            tangent = QPointF(math.cos(angle), math.sin(angle))
+            painter.setPen(QPen(color, 2))
+            painter.setBrush(color)
+            painter.drawPolygon(QPolygonF([
+                tip,
+                base + tangent * 6,
+                base - tangent * 6,
+            ]))
         painter.restore()
           
     def resizeEvent(self, a0):
@@ -243,7 +324,14 @@ class ARCnav(QWidget):
         self.lat = float(lat)
         self.lon = float(lon)
         self.alt = float(alt)
-        self.repaint()
+        # Mark arrivals and immediately switch guidance to the next waypoint.
+        while (active := self._first_unreached_waypoint()) is not None:
+            distance = self.calculate_waypoint_range(*self.waypoints[active]["coord"])[0]
+            if distance > 0.1:
+                break
+            self.waypoint_reached[active] = True
+        self._update_active_waypoint()
+        self.update()
 
     def calculate_waypoint_range(self, lat, lon):
         r_earth = 3443.92 # nautical miles
@@ -298,9 +386,6 @@ class ARCnav(QWidget):
                     #exceeds max display range
                     continue
 
-                if rng < 0.1:
-                    self.waypoint_reached[idx]
-
                 if self.waypoint_reached[idx]:
                     
                     continue
@@ -329,10 +414,6 @@ class ARCnav(QWidget):
                 
                 if pointindex > 0:
                     painter.drawLine(last_wp,wp)
-                else:
-                    self.waypoint_alt = float(waypoint["alt"])
-                    self.waypoint_hdg = float(abshdg)
-                    self.waypoint_rng = float(rng)
                 if idx == 0:
                     marker_color = QColor("#00e0ec")
                     label = f'START {waypoint["id"]}'

@@ -73,6 +73,7 @@ class CockpitWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.last_flight_state = {}
+        self.route_heading_bug = None
         self.resize(1280, 720)
 
         # --- WINDOW SETUP ---
@@ -132,8 +133,13 @@ class CockpitWindow(QMainWindow):
             self.tas.setGeometry(20, int(h * 0.25) - header, 90, int(h * 0.5) + header)
             self.alt.setGeometry(int(w - 120), int(h * 0.25) - header, 90, int(h * 0.5) + header)
             self.vrate.setGeometry(int(w - 30-6), int(h * 0.25) + int(h * 0.15/2), 30+6, int(h * 0.35))
-            self.compass.setGeometry(int(w / 2 - 90), max(0, h - 190), 180, 180)
-
+            compass_size = 150
+            self.compass.setGeometry(
+                int(w / 2 - compass_size / 2),
+                max(0, h - compass_size - 5),
+                compass_size,
+                compass_size,
+            )
             # FORCE Z-ORDER
             self.terrain_view.lower()
             self.ai.raise_()
@@ -174,7 +180,7 @@ class CockpitWindow(QMainWindow):
         self.endurance = BasicText(label = "ENDURANCE MIN", unit="MIN")
         self.checklist = PreflightChecklist()
         self.route = RoutePanel()
-        self.route.route_selected.connect(self.map_container.set_route)
+        self.route.route_selected.connect(self.handle_route_selected)
 
         # Parent them all to right side
         self.map_container.setParent(right)
@@ -259,7 +265,11 @@ class CockpitWindow(QMainWindow):
         with controls_lock:
             self.tas.set_bug(controls.get("airspeed_bug", float("nan")))
             self.alt.set_bug(controls.get("altitude_bug", float("nan")))
-            self.compass.set_bug(controls.get("heading_bug", float("nan")))
+            heading_bug = controls.get("heading_bug", float("nan"))
+            self.compass.set_bug(
+                self.route_heading_bug if self.route_heading_bug is not None
+                else heading_bug
+            )
             controls["actual_airspeed_kt"] = d["tas_kt"]
             controls["actual_altitude_ft"] = d["alt_ft"]
             controls["actual_heading_deg"] = d["hdg_deg"]
@@ -268,6 +278,11 @@ class CockpitWindow(QMainWindow):
             svt_on = controls.get("svt_on", False)
             alt_bug = controls.get("altitude_bug")
             hdg_bug = controls.get("heading_bug")
+
+        self.map_container.set_heading_bug(
+            self.route_heading_bug if self.route_heading_bug is not None
+            else heading_bug
+        )
 
         # Flight director cue (Y key toggles it)
         fd_visible, fd_dx, fd_dy = flight_director(d, alt_bug, hdg_bug)
@@ -286,6 +301,14 @@ class CockpitWindow(QMainWindow):
 
         # self.map.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"])
         self.map_container.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"],d["alt_ft"])
+        if self.map_container.has_waypoints():
+            self.route_heading_bug = self.map_container.active_waypoint_heading()
+            cyan_heading = (
+                self.route_heading_bug if self.route_heading_bug is not None
+                else heading_bug
+            )
+            self.compass.set_bug(cyan_heading)
+            self.map_container.set_heading_bug(cyan_heading)
         self.vsi.set_state(d["pitch_deg"], d["alt_ft"])
         self.RPM1.set_value(d["rotor_rpm"][0])
         self.RPM2.set_value(d["rotor_rpm"][2])
@@ -303,7 +326,7 @@ class CockpitWindow(QMainWindow):
         self.tas.set_selected_value(targets["speed_kt"])
         self.alt.set_selected_value(targets["altitude_ft"])
         self.compass.set_selected_heading(targets["heading_deg"])
-        self.map.set_selected_heading(targets["heading_deg"])
+        self.map_container.set_selected_heading(targets["heading_deg"])
         self.ai.overlay.set_selected_targets(targets["heading_deg"], targets["altitude_ft"])
         self.ai.overlay.fd_enabled = targets["fd_enabled"]
         self.ai.overlay.update()
@@ -315,6 +338,27 @@ class CockpitWindow(QMainWindow):
             self.mcp.set_sync_available(
                 key, current is not None and math.isfinite(current)
             )
+
+    def handle_route_selected(self, result):
+        """Send the route to the map and point the cyan compass bug along its first leg."""
+        self.map_container.set_route(result)
+        route = result.get("selected") if result else None
+        points = route.get("waypoints", []) if route else []
+        if len(points) < 2:
+            self.route_heading_bug = None
+            return
+
+        start, destination = points[0], points[1]
+        lat1 = math.radians(float(start["lat"]))
+        lon1 = math.radians(float(start["lon"]))
+        lat2 = math.radians(float(destination["lat"]))
+        lon2 = math.radians(float(destination["lon"]))
+        delta_lon = lon2 - lon1
+        y = math.sin(delta_lon) * math.cos(lat2)
+        x = (math.cos(lat1) * math.sin(lat2)
+             - math.sin(lat1) * math.cos(lat2) * math.cos(delta_lon))
+        self.route_heading_bug = math.degrees(math.atan2(y, x)) % 360.0
+        self.compass.set_bug(self.route_heading_bug)
 
     def change_selected_target(self, key, clicks):
         adjust_mcp_target(key, clicks)
