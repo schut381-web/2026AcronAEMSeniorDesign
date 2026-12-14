@@ -15,4 +15,3 @@ class UIUpdateLoop:
             state_json = latest_state.copy()
 
         self.ui.handleUpdate(state_json)
-

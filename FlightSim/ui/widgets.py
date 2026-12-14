@@ -9,7 +9,9 @@ from PyQt6.QtCore import Qt, QPointF, QRectF, QPoint, QLine, QLineF, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPen, QFont, QPolygonF, QShortcut, QKeySequence, QBrush
 import math
 import time
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton, QCheckBox
+from PyQt6.QtWidgets import (
+    QWidget, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QCheckBox
+)
 
 
 # All the widgets used are built here (except the map and synthetic vision)
@@ -67,6 +69,9 @@ class AttitudeOverlay(QWidget):
         self.v_fps = 0.0
         self.w_fps = 0.0
         self.fd_enabled = False
+        self.fd_dx_deg = 0.0
+        self.fd_dy_deg = 0.0
+        self.ap_enabled = False
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.altitude_ft = 0.0
@@ -90,6 +95,16 @@ class AttitudeOverlay(QWidget):
 
     def set_heading(self, heading_deg):
         self.heading_deg = float(heading_deg) % 360.0
+        self.update()
+
+    def set_fd(self, enabled, dx_deg=0.0, dy_deg=0.0):
+        self.fd_enabled = bool(enabled)
+        self.fd_dx_deg = float(dx_deg)
+        self.fd_dy_deg = float(dy_deg)
+        self.update()
+
+    def set_ap(self, enabled):
+        self.ap_enabled = bool(enabled)
         self.update()
     def set_selected_targets(self, heading_deg, altitude_ft):
         self.selected_heading_deg = float(heading_deg) % 360.0
@@ -179,6 +194,12 @@ class AttitudeOverlay(QWidget):
             QPoint(int(cx + 60), int(cy + 30))
         ]
         p.drawPolygon(QPolygonF([QPointF(pt) for pt in points]))
+        if self.ap_enabled:
+            p.setPen(QColor(117, 231, 50))
+            p.setFont(QFont("Consolas", 11, QFont.Weight.Bold))
+            p.drawText(QRectF(w - 82, 12, 70, 22),
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                       "AP")
         # ACRON: Project body velocity onto the pitch ladder to position the FPV.
         u = self.u_fps
         v = self.v_fps
@@ -265,27 +286,10 @@ class AttitudeOverlay(QWidget):
             return False
 
         w, h = self.width(), self.height()
-        # ACRON: Use altitude error for the vertical cue and heading error for the lateral cue.
-        altitude_error = (
-            self.selected_altitude_ft - self.altitude_ft
-        )
-
-        # Starting display sensitivity: 100 ft = 10 pixels
-        vertical_offset = altitude_error * 0.1
-
-        # Limit separation from the FPV
-        vertical_offset = max(-60.0, min(60.0, vertical_offset))
-
-        # Shortest turn to the selected heading
-        heading_error = (
-            self.selected_heading_deg - self.heading_deg + 180.0
-        ) % 360.0 - 180.0
-
-        # Starting sensitivity: 1 degree = 2 pixels
-        horizontal_offset = heading_error * 2.0
-        horizontal_offset = max(
-            -60.0, min(60.0, horizontal_offset)
-        )
+        # Main window supplies commanded turn/climb rate errors in degrees.
+        # Positive dx means fly right; positive dy means fly up.
+        horizontal_offset = max(-60.0, min(60.0, self.fd_dx_deg * 2.0))
+        vertical_offset = max(-60.0, min(60.0, self.fd_dy_deg * 2.0))
 
         fd_x = reference_x + horizontal_offset
         fd_x = max(24.0, min(w - 24.0, fd_x))
@@ -327,6 +331,12 @@ class AttitudeIndicator(QWidget):
 
     def set_velocity(self, u, v, w):
         self.overlay.set_velocity(u, v, w)
+
+    def set_fd(self, enabled, dx_deg=0.0, dy_deg=0.0):
+        self.overlay.set_fd(enabled, dx_deg, dy_deg)
+
+    def set_ap(self, enabled):
+        self.overlay.set_ap(enabled)
 
 class ModeControlPanel(QWidget):
     """On-screen controls using the same target changes as the physical MCP."""
@@ -404,6 +414,7 @@ class TapeWidget(QWidget):
         self.label = label
         self.value = 0.0
         self.selected_value = None
+        self.bug_value = None
         self.fmt = fmt
         self.color = color
         self.setMinimumSize(70, 280)
@@ -417,6 +428,15 @@ class TapeWidget(QWidget):
         if not math.isfinite(value):
             return
         self.selected_value = value
+        self.update()
+
+    def set_bug(self, value):
+        """Set or clear the physical-control bug marker on this tape."""
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = float("nan")
+        self.bug_value = value if math.isfinite(value) else None
         self.update()
 
     def paintEvent(self, event):
@@ -507,6 +527,23 @@ class TapeWidget(QWidget):
             p.setPen(QPen(magenta, 2))
             p.setBrush(magenta)
             p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in points]))
+
+        # Physical-control bug uses cyan and the opposite tape edge from the MCP target.
+        if self.bug_value is not None and value_valid:
+            raw_y = cy + (value - self.bug_value) * scale
+            top, bottom = R.top() + 10, label_rect.top() - 10
+            y = max(top, min(bottom, raw_y))
+            x = R.left() + 8 if is_speed else R.right() - 8
+            if raw_y < top or raw_y > bottom:
+                base_y = y + 8 if raw_y < top else y - 8
+                points = [(x, y), (x-6, base_y), (x+6, base_y)]
+            elif is_speed:
+                points = [(R.left()+1, y), (R.left()+12, y-7), (R.left()+12, y+7)]
+            else:
+                points = [(R.right()-1, y), (R.right()-12, y-7), (R.right()-12, y+7)]
+            p.setPen(QPen(QColor(0, 224, 236), 2))
+            p.setBrush(QColor(0, 224, 236))
+            p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in points]))
         p.restore()
 
 
@@ -590,6 +627,7 @@ class CompassWidget(QWidget):
         super().__init__(parent)
         self.heading = 0.0
         self.selected_heading = None
+        self.heading_bug = None
         self.setMinimumSize(180, 180)
 
     def set_heading(self, deg: float):
@@ -601,6 +639,14 @@ class CompassWidget(QWidget):
         if math.isfinite(deg):
             self.selected_heading = deg % 360.0
             self.update()
+
+    def set_bug(self, deg):
+        try:
+            deg = float(deg)
+        except (TypeError, ValueError):
+            deg = float("nan")
+        self.heading_bug = deg % 360.0 if math.isfinite(deg) else None
+        self.update()
 
     def paintEvent(self, e):
         # Draw compass circle and labels
@@ -665,20 +711,28 @@ class CompassWidget(QWidget):
             f"{display_heading}"
         )
 
-        # ACRON: Draw the selected heading relative to the current compass heading.
-        if self.selected_heading is not None and math.isfinite(self.heading):
-            angle = self.selected_heading - self.heading
-            def ring_point(deg, radius):
-                a = math.radians(deg)
-                return QPointF(cx + math.sin(a) * radius,
-                               cy - math.cos(a) * radius)
-            p.setPen(QPen(QColor(255, 0, 255), 2))
-            p.setBrush(QColor(255, 0, 255))
+        # Show the MCP target and physical heading bug on the compass ring.
+        def ring_point(deg, radius):
+            a = math.radians(deg)
+            return QPointF(cx + math.sin(a) * radius,
+                           cy - math.cos(a) * radius)
+
+        for target, color in (
+            (self.selected_heading, QColor(255, 0, 255)),
+            (self.heading_bug, QColor(0, 224, 236)),
+        ):
+            if target is None or not math.isfinite(self.heading):
+                continue
+            angle = target - self.heading
+            p.setPen(QPen(color, 2))
+            p.setBrush(color)
             p.drawPolygon(QPolygonF([
                 ring_point(angle, r * 0.80),
                 ring_point(angle - 6, r * 1.04),
                 ring_point(angle + 6, r * 1.04)
             ]))
+
+        if self.selected_heading is not None:
             p.setFont(QFont("Consolas", 11, QFont.Weight.Bold))
             selected = int(round(self.selected_heading)) % 360
             p.drawText(QRectF(0, self.height() - 27, self.width(), 24),

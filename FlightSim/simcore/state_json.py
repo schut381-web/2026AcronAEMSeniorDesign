@@ -1,3 +1,4 @@
+import math
 class state_json:
     """
     Snapshot of all UI-relevant simulation state at a single timestep.
@@ -34,6 +35,16 @@ class state_json:
         self.w_fps  = self.fdm['velocities/w-fps']                  #Vertical velocity (body frame) (ft/s)
         self.v_down_fps = self.fdm['velocities/v-down-fps'] * -1    #Vertical velocity (earth frame) (ft/s)
         self.vsi_fps = -self.w_fps  #Makes horizontal speed positive upwards
+
+        # --- Flight path (for the FPV symbol) ---
+        # Below about 10 kt the true angles jump around (at hover any small drift is "90 degrees"),
+        # so the speed used to compute them never goes below FPV_MIN_SPEED_FPS.
+        FPV_MIN_SPEED_FPS = 16.9                                     # 10 kt
+        self.v_north_fps = self.fdm['velocities/v-north-fps']
+        self.v_east_fps = self.fdm['velocities/v-east-fps']
+        self.ground_speed_fps = math.hypot(self.v_north_fps, self.v_east_fps)
+        self.fpa_deg = math.degrees(math.atan2(self.v_down_fps, max(self.ground_speed_fps, FPV_MIN_SPEED_FPS)))  #Flight path angle, up = positive (deg)
+        self.sideslip_deg = math.degrees(math.atan2(self.v_fps, max(self.u_fps, FPV_MIN_SPEED_FPS)))             #Sideslip, path right of nose = positive (deg)
 
         # --- Angular rates ---
         self.p_rad_s = self.fdm['velocities/p-rad_sec']     #Roll rate (rad/s)
@@ -111,7 +122,7 @@ class state_json:
             "controls": {
                 "roll_cmd": self.roll_cmd,
                 "pitch_cmd": self.pitch_cmd,
-                "yaw_rate_cmd": self.roll_cmd,
+                "yaw_rate_cmd": self.yaw_rate_cmd,
                 "heave_cmd": self.heave_cmd
             },
 
@@ -140,6 +151,11 @@ class state_json:
             "u_fps": self.u_fps,
             "v_fps": self.v_fps,
             "w_fps": self.w_fps,
+
+            # Flight path (FPV / flight director)
+            "fpa_deg": self.fpa_deg,
+            "sideslip_deg": self.sideslip_deg,
+            "yaw_rate_dps": self.r_rad_s * 180.0 / math.pi,
 
             # Propulsion
             "rotor_powers_kw": self.rotor_powers_kw,

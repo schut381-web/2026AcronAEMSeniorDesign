@@ -17,8 +17,53 @@ from .ui_update_loop import UIUpdateLoop
 from .SyntheticVision.terrainbuild import Navigator
 from .route_panel import RoutePanel
 
+from simcore.shared_state import controls, controls_lock
+
 import threading
 import socketserver
+
+# ==================== Flight director guidance ====================
+# The F/D cue sits on the FPV when the craft is doing what the bugs ask, and is pushed the way
+# to fly when it isn't. Same idea as the autopilot: it asks for a climb rate toward the
+# altitude bug and a turn rate toward the heading bug, and shows the difference from what the
+# craft is actually doing. So it centres at the selected altitude/heading, and also once you
+# are climbing or turning toward them at the right rate (it eases off as you get close).
+FD_ALT_GAIN = 0.5       # ft/s of climb asked for per ft of altitude error
+FD_CLIMB_MAX = 8.0      # ft/s up   (same limits as the autopilot)
+FD_DESCENT_MAX = 5.0    # ft/s down
+FD_VS_TO_DEG = 1.0      # cue moves 1 deg up/down per ft/s of climb-rate error
+FD_TURN_GAIN = 1.0      # deg/s of turn asked for per deg of heading error
+FD_TURN_MAX = 10.0      # deg/s (same as the J/L key limit)
+FD_RATE_TO_DEG = 1.0    # cue moves 1 deg left/right per deg/s of turn-rate error
+FD_MAX_DEG = 10.0       # furthest the cue sits from the FPV (deg)
+
+def _finite(x):
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+def _clip(x, lo, hi):
+    return max(lo, min(hi, x))
+
+def flight_director(d, alt_bug, hdg_bug):
+    """Returns (visible, dx_deg, dy_deg): where the F/D cue sits relative to the FPV.
+    dy > 0 = fly up (below the altitude bug), dx > 0 = fly right (left of the heading bug)."""
+    alt_bug, hdg_bug = _finite(alt_bug), _finite(hdg_bug)
+    dx = dy = 0.0
+    alt, climb = _finite(d.get("alt_ft")), _finite(d.get("vrate_fps"))
+    if alt_bug is not None and alt is not None and climb is not None:
+        climb_cmd = _clip(FD_ALT_GAIN * (alt_bug - alt), -FD_DESCENT_MAX, FD_CLIMB_MAX)
+        dy = _clip(FD_VS_TO_DEG * (climb_cmd - climb), -FD_MAX_DEG, FD_MAX_DEG)
+    hdg, rate = _finite(d.get("hdg_deg")), _finite(d.get("yaw_rate_dps"))
+    if hdg_bug is not None and hdg is not None and rate is not None:
+        err = (hdg_bug - hdg + 540.0) % 360.0 - 180.0       # short way round, + = bug is to the right
+        rate_cmd = _clip(FD_TURN_GAIN * err, -FD_TURN_MAX, FD_TURN_MAX)
+        dx = _clip(FD_RATE_TO_DEG * (rate_cmd - rate), -FD_MAX_DEG, FD_MAX_DEG)
+    # Nothing to guide to without a bug: hide the cue rather than show a meaningless one.
+    visible = alt_bug is not None or hdg_bug is not None
+    return visible, dx, dy
 
 if not QApplication.instance():
     app = QApplication(sys.argv if sys.argv else ["python"])
@@ -28,6 +73,7 @@ class CockpitWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.last_flight_state = {}
+        self.route_heading_bug = None
         self.resize(1280, 720)
 
         # --- WINDOW SETUP ---
@@ -87,8 +133,13 @@ class CockpitWindow(QMainWindow):
             self.tas.setGeometry(20, int(h * 0.25) - header, 90, int(h * 0.5) + header)
             self.alt.setGeometry(int(w - 120), int(h * 0.25) - header, 90, int(h * 0.5) + header)
             self.vrate.setGeometry(int(w - 30-6), int(h * 0.25) + int(h * 0.15/2), 30+6, int(h * 0.35))
-            self.compass.setGeometry(int(w / 2 - 90), max(0, h - 190), 180, 180)
-
+            compass_size = 150
+            self.compass.setGeometry(
+                int(w / 2 - compass_size / 2),
+                max(0, h - compass_size - 5),
+                compass_size,
+                compass_size,
+            )
             # FORCE Z-ORDER
             self.terrain_view.lower()
             self.ai.raise_()
@@ -115,7 +166,6 @@ class CockpitWindow(QMainWindow):
         right = QWidget()
         right.setStyleSheet("background:black;")
 
-
         # Widgets
         self.map_container = MapContainer()
         self.map = self.map_container.map
@@ -130,7 +180,7 @@ class CockpitWindow(QMainWindow):
         self.endurance = BasicText(label = "ENDURANCE MIN", unit="MIN")
         self.checklist = PreflightChecklist()
         self.route = RoutePanel()
-        self.route.route_selected.connect(self.map_container.set_route)
+        self.route.route_selected.connect(self.handle_route_selected)
 
         # Parent them all to right side
         self.map_container.setParent(right)
@@ -210,11 +260,55 @@ class CockpitWindow(QMainWindow):
         self.compass.set_heading(d["hdg_deg"])
         self.vrate.set_value(d["vrate_fps"])
 
+        # Bugs come from the Arduino panel (kt / ft, same units as the tapes).
+        # Also publish the craft's actual values for the encoder sync buttons.
+        with controls_lock:
+            self.tas.set_bug(controls.get("airspeed_bug", float("nan")))
+            self.alt.set_bug(controls.get("altitude_bug", float("nan")))
+            heading_bug = controls.get("heading_bug", float("nan"))
+            self.compass.set_bug(
+                self.route_heading_bug if self.route_heading_bug is not None
+                else heading_bug
+            )
+            controls["actual_airspeed_kt"] = d["tas_kt"]
+            controls["actual_altitude_ft"] = d["alt_ft"]
+            controls["actual_heading_deg"] = d["hdg_deg"]
+            fd_on = controls.get("fd_on", False)
+            ap_on = controls.get("ap_on", False)
+            svt_on = controls.get("svt_on", False)
+            alt_bug = controls.get("altitude_bug")
+            hdg_bug = controls.get("heading_bug")
+
+        self.map_container.set_heading_bug(
+            self.route_heading_bug if self.route_heading_bug is not None
+            else heading_bug
+        )
+
+        # Flight director cue (Y key toggles it)
+        fd_visible, fd_dx, fd_dy = flight_director(d, alt_bug, hdg_bug)
+        self.ai.set_fd(fd_on and fd_visible, fd_dx, fd_dy)
+        self.ai.set_ap(ap_on)
+
+        # Synthetic vision: hide the plain sky/ground so the 3D terrain behind it shows
+        # (T key or the throttle mode switch set controls["svt_on"])
+        if getattr(self, "_svt_shown", False) != svt_on:
+            self._svt_shown = svt_on
+            self.ai.bg.setVisible(not svt_on)
+            print(f"SVT Mode: {svt_on}")
+
         # Update 3D Bridge
         self.nav_bridge.update_state(d["latitude_deg"], d["longitude_deg"], d["alt_ft"], d["pitch_deg"], d["hdg_deg"], d["roll_deg"])
 
         # self.map.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"])
         self.map_container.set_state(d["latitude_deg"], d["longitude_deg"], d["hdg_deg"],d["alt_ft"])
+        if self.map_container.has_waypoints():
+            self.route_heading_bug = self.map_container.active_waypoint_heading()
+            cyan_heading = (
+                self.route_heading_bug if self.route_heading_bug is not None
+                else heading_bug
+            )
+            self.compass.set_bug(cyan_heading)
+            self.map_container.set_heading_bug(cyan_heading)
         self.vsi.set_state(d["pitch_deg"], d["alt_ft"])
         self.RPM1.set_value(d["rotor_rpm"][0])
         self.RPM2.set_value(d["rotor_rpm"][2])
@@ -232,7 +326,7 @@ class CockpitWindow(QMainWindow):
         self.tas.set_selected_value(targets["speed_kt"])
         self.alt.set_selected_value(targets["altitude_ft"])
         self.compass.set_selected_heading(targets["heading_deg"])
-        self.map.set_selected_heading(targets["heading_deg"])
+        self.map_container.set_selected_heading(targets["heading_deg"])
         self.ai.overlay.set_selected_targets(targets["heading_deg"], targets["altitude_ft"])
         self.ai.overlay.fd_enabled = targets["fd_enabled"]
         self.ai.overlay.update()
@@ -244,6 +338,27 @@ class CockpitWindow(QMainWindow):
             self.mcp.set_sync_available(
                 key, current is not None and math.isfinite(current)
             )
+
+    def handle_route_selected(self, result):
+        """Send the route to the map and point the cyan compass bug along its first leg."""
+        self.map_container.set_route(result)
+        route = result.get("selected") if result else None
+        points = route.get("waypoints", []) if route else []
+        if len(points) < 2:
+            self.route_heading_bug = None
+            return
+
+        start, destination = points[0], points[1]
+        lat1 = math.radians(float(start["lat"]))
+        lon1 = math.radians(float(start["lon"]))
+        lat2 = math.radians(float(destination["lat"]))
+        lon2 = math.radians(float(destination["lon"]))
+        delta_lon = lon2 - lon1
+        y = math.sin(delta_lon) * math.cos(lat2)
+        x = (math.cos(lat1) * math.sin(lat2)
+             - math.sin(lat1) * math.cos(lat2) * math.cos(delta_lon))
+        self.route_heading_bug = math.degrees(math.atan2(y, x)) % 360.0
+        self.compass.set_bug(self.route_heading_bug)
 
     def change_selected_target(self, key, clicks):
         adjust_mcp_target(key, clicks)
