@@ -34,11 +34,24 @@ The implementation uses Python, PyQt6, and JSBSim, with an emphasis on clean sep
 │   ├── state_json.py         # Converts JSBSim state to structured JSON
 │   └── __init__.py
 │
-└── ui/                       # PyQt6 application
-    ├── main_window.py        # Assembles UI layout and connects callbacks
-    ├── ui_update_loop.py     # Periodic refresh of UI from shared state
-    ├── widgets.py            # Custom flight instruments and controls
-    └── __init__.py
+├── ui/                       # PyQt6 application
+│    ├── main_window.py        # Assembles UI layout and connects callbacks
+│    ├── ui_update_loop.py     # Periodic refresh of UI from shared state
+│    ├── widgets.py            # Custom flight instruments and controls
+│    └── __init__.py
+     +-- route_panel.py    # Query controls, background worker, result display
+|
++-- navigation/
+|   +-- __init__.py       # Python package marker
+|   +-- database.py       # Loads and validates airport records
+|   +-- query_model.py    # Ollama destination and waypoint generation
+|   +-- python_query_model.py # Local destination resolution and A* waypoint generation
+|   +-- planner.py        # Calculates distances, validates coordinates, packages routes
+|   +-- route_state.py    # Shares the latest accepted waypoints in memory
+|   +-- test_planner.py   # Automated tests with mocked Ollama responses
+|   +-- README.md         # Navigation documentation
+|   +-- Ollama Stuff      # Separate setup/reference notes
+|
 ```
 
 ---
@@ -217,7 +230,27 @@ python FlightSim/run_sim.py
 
 ---
 
+## Running Navigation
 
+Install Ollama separately and download the model once:
+
+```powershell
+ollama pull qwen3:4b
+```
+
+Keep the Ollama application running, or start the server if one is not already running:
+
+```powershell
+ollama serve
+```
+
+Launch the simulator from `FlightSim` using the project's Python environment:
+
+```powershell
+python run_sim.py
+```
+
+Complete the preflight checklist and use the route panel. The panel displays the result or an error; the terminal prints route distance and waypoint details.
 
 ## License
 
