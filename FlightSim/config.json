@@ -1,7 +1,7 @@
 {
     "settings": {
         "center": [44.881472813975215, -93.22078487168805],
-        "trigger": true
+        "trigger": false
     },
     "waypoints": [
         {
