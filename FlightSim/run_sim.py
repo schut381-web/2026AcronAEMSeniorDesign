@@ -19,6 +19,7 @@ if matches:
     filename = matches[0]
     file = open(filename, encoding="utf-8")
     settings = json.load(file)
+    file.close()
 else:
     settings = None
 

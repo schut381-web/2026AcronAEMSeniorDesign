@@ -1,4 +1,5 @@
-import math
+import math, json
+from pathlib import Path
 class state_json:
     """
     Snapshot of all UI-relevant simulation state at a single timestep.
@@ -13,7 +14,25 @@ class state_json:
         self.fdm = fdm
         # Convert JSBSim's local latitude/longitude frame to map coordinates.
         # This reference point is also the route planner's default origin.
-        map_reference = [44.6259852, -93.222785]  # KLVN
+
+        filepath = Path('.')
+        
+        match = list(filepath.rglob("config.json"))
+
+        if match:
+            fileloc = match[0]
+            dat = open(fileloc, 'r')
+            file = json.load(dat)
+            dat.close()
+        else:
+            print(f"\033[31mError: config file not found")
+
+        if file and file["settings"]["trigger"]:
+            c = file["settings"]["center"]
+            map_reference = [float(c[0]), float(c[1])]
+            pass
+        else:
+            map_reference = [44.6259852, -93.222785]  # KLVN
         # --- Simulation time ---
         self.time_sec = self.fdm['simulation/sim-time-sec']     #Sim time (sec)
         #print(f"Time: {self.time_sec:6.2f} sec")             #USED FOR TESTING, DELETE WHEN DONE

@@ -1,5 +1,6 @@
 from .server import app
 from PyQt6.QtCore import QRect, QUrl, Qt, QPointF, QTimer, QRect, QCoreApplication, QRectF, QPoint
+import PyQt6.sip as sip
 from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QMainWindow, QPushButton, QStackedLayout
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtGui import QPainter, QPolygonF, QColor, QPen, QFont, QPalette, QResizeEvent, QBrush, QTextOption
@@ -116,6 +117,8 @@ class Map(QWidget):
 
         self.alt = 0
 
+        self.page = None
+
         self.init_buttons()
 
         # create Qt Layout for widget display
@@ -158,6 +161,7 @@ class Map(QWidget):
 
         if page:=self.view.page():
             page.loadFinished.connect(lambda ok: self.load(lon,lat,zoom) if ok else None)
+            
          
         
 
@@ -172,6 +176,7 @@ class Map(QWidget):
         if page:
             page.runJavaScript(js_code)
             self.overlay.update()
+            self.page = page
         else:
             raise RuntimeError("QWebEnginePage does not exist.")
 
@@ -240,6 +245,7 @@ class Map(QWidget):
         
         
     def set_state(self, lat, lon, hdg):
+        
         """Updates the location the map is centered around.
             :param lat: Latitude for map center/aircraft location.
             :type lat: float
@@ -251,6 +257,11 @@ class Map(QWidget):
         # NaN protection
         if any(math.isnan(x) for x in [lat, lon, hdg]):
             return 
+        if sip.isdeleted(self.view):
+            return
+        page = self.view.page()
+        if page is None or sip.isdeleted(page):
+            return
 
         self.overlay.heading = hdg
         self.current_zoom = self.overlay.zoom

@@ -240,10 +240,15 @@ class CockpitWindow(QMainWindow):
 
     def closeEvent(self, event):
         # Avoid destroying a QThread while a local model request is in progress.
+        map = self.map_container.map
+        if map.page is not None:
+            map.view.setPage(None)
+        map.view.deleteLater()
         if self.route.is_busy():
             self.route.result.setText("Wait for the route request to finish before closing.")
             event.ignore()
             return
+        
         super().closeEvent(event)
 
     # Get state from JSBsim and set value of widget variables

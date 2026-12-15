@@ -77,6 +77,7 @@ class ARCnav(QWidget):
             fileloc = match[0]
             dat = open(fileloc, 'r')
             file = json.load(dat)
+            dat.close()
         else:
             print(f"\033[31mError: config file not found")
             sys.exit()
@@ -187,6 +188,7 @@ class ARCnav(QWidget):
         self.draw_waypoints(painter,cx,cy,r)
         self.draw_aircraft(painter,int(cx),int(cy))        
         self.draw_elevation(painter)
+        painter.end()
     
     def draw_aircraft(self, painter:QPainter,cx,cy):
         painter.save()
@@ -218,16 +220,29 @@ class ARCnav(QWidget):
         painter.restore()
 
     def draw_range_labels(self, painter: QPainter, cx:int, cy:int, r:int , num:int):
-        half_angle = math.radians(67.5)
-        for i in range(1, num + 1):
+        anglerad = 45/2*math.pi/180.0
+        left = QPoint(int(-r*math.cos(anglerad)),int(-r*math.sin(anglerad)))
+        right = QPoint(int(r*math.cos(anglerad)),int(-r*math.sin(anglerad)))
+
+        for i in range(1,num+1):
+            leftpt = i*left+QPoint(cx,self.height())
+            rightpt = i*right+QPoint(cx,self.height())
             rangeval = f'{i/num*self.ranges[self.range_idx]:.1f}'
-            radius = i * r
-            for angle in (-half_angle, half_angle):
-                x = cx + radius * math.sin(angle)
-                y = cy - radius * math.cos(angle)
-                painter.setPen(QPen(QColor(LIGHTBLUECOLOR)))
-                painter.setFont(QFont("Arial", 12, QFont.Weight.Bold))
-                painter.drawText(QPointF(x - 20, y + 5), rangeval)
+            painter.save()
+            
+            rect = painter.boundingRect(
+                 0, 0, 0, 0, Qt.AlignmentFlag.AlignCenter, str(rangeval)
+            )
+
+            pen = QPen(QColor(LIGHTBLUECOLOR))
+            painter.setPen(pen)
+            painter.setFont(QFont("Arial",12,700))
+            rect.moveCenter(leftpt)
+            painter.drawText(QRectF(rect), str(rangeval))
+            rect.moveCenter(rightpt)
+            painter.drawText(QRectF(rect), str(rangeval))
+            
+            painter.restore()
 
     def draw_hdg_markers(self, painter:QPainter, cx, cy, r):
         lines: list[QLineF] = []
@@ -235,19 +250,69 @@ class ARCnav(QWidget):
         tick_length = 12
         outer_radius = 4 * r
         label_radius = outer_radius + 18
-        for relative_heading in range(-60, 61, 10):
-            angle = math.radians(relative_heading)
-            x_outer = cx + outer_radius * math.sin(angle)
-            y_outer = cy - outer_radius * math.cos(angle)
-            x_inner = cx + (outer_radius + tick_length) * math.sin(angle)
-            y_inner = cy - (outer_radius + tick_length) * math.cos(angle)
-            lines.append(QLineF(x_inner, y_inner, x_outer, y_outer))
+        pen = QPen(QColor("#ffffff"))
+        painter.setPen(pen)
+        hdg = self.heading
+        if hdg == 360: hdg=359.9
 
-            label = str(int((heading + relative_heading) % 360))
-            rect = self.fontMetrics().boundingRect(label)
-            x_text = cx + label_radius * math.sin(angle)
-            y_text = cy - label_radius * math.cos(angle)
-            painter.drawText(QPointF(x_text - rect.width()/2, y_text + rect.height()/2), label)
+        vis_angle = 135 #degrees arc
+
+        angle_r, angle_l = hdg+vis_angle/2, hdg-vis_angle/2
+        # get angles to  keep >= 0
+        if angle_l < 0: angle_l+=360
+        if angle_r < angle_l: angle_r+=360
+        # find min left angle
+        min_left = int(angle_l/10)*10
+        angles = [min_left]
+        dash_thickness = 20 # pixels
+
+
+        for i in range(16):
+            angles.append(angles[i]+10)
+
+            #bound to 0<=x<360
+            if angles[i+1]> angle_r:
+               break
+
+        lines: list[QLineF] = []
+        labels: list = []
+
+
+        for j in range(angles.__len__()):
+            plotting_angle = hdg-angles[j]+90
+            if plotting_angle>=360:
+                plotting_angle-=360
+            elif plotting_angle<0:
+                plotting_angle+=360
+
+            if (plotting_angle>180) | (plotting_angle<0): raise ValueError
+        
+            # logic should be okay to here, now find points and add to QStackedPoint
+
+            x_outer = cx+4*r*math.cos(plotting_angle*math.pi/180) 
+            y_outer = cy-4*r*math.sin(plotting_angle*math.pi/180)
+            x_inner = cx+(4*r+dash_thickness)*math.cos(plotting_angle*math.pi/180) 
+            y_inner = cy-(4*r+dash_thickness)*math.sin(plotting_angle*math.pi/180)
+            lines.append(QLineF(x_inner,y_inner,x_outer,y_outer))
+
+            # hdg labels
+            text = angles[j]
+            if text >= 360: text = angles[j]-360
+            text=str(text)
+            metrics = self.fontMetrics()
+            rect = metrics.boundingRect(text)
+
+            x_text = cx+(4*r+2*dash_thickness)*math.cos(plotting_angle*math.pi/180) 
+            y_text = cy-(4*r+2*dash_thickness)*math.sin(plotting_angle*math.pi/180)
+            w = rect.width()/2
+            h = rect.height()/2
+            
+            p = QPointF(x_text-w,y_text+h)
+            painter.save()
+            
+            painter.drawText(p, text)
+            painter.restore()
+            
 
         painter.save()
         painter.drawLines(lines) # type: ignore
@@ -441,14 +506,14 @@ class ARCnav(QWidget):
                 
                 painter.setFont(QFont("Arial",12,700))
                             
-                painter.drawText(wp+QPointF(2*radius,0), label)
+                painter.drawText(wp+QPointF(2*radius,0), f"{rng:.1f} NM")
 
                 pen = QPen(QColor("#ffffff"))
                 
 
                 painter.setPen(pen)
 
-                painter.drawText(wp+QPointF(2*radius,14), f'{waypoint["alt"]} ft / {rng:.1f} NM')
+                painter.drawText(wp+QPointF(2*radius,14), f'{waypoint["alt"]} ft')
 
                 painter.restore()
                 pointindex+=1
