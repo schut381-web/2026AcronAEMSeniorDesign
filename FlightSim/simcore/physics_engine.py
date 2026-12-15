@@ -111,6 +111,7 @@ class PhysicsEngine:
     def create_fdm(self):
         """Load the aircraft and put it at the start position."""
         self.fdm = jsb.FGFDMExec('.')
+        self.fdm.set_debug_level(0)
         self.fdm.load_model(JSBSIM_AIRCRAFT)
         self.fdm.set_dt(self.dt)
         self.set_initial_conditions()
