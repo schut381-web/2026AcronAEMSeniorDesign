@@ -360,15 +360,16 @@ class ARCnav(QWidget):
     ## DECLARE FONTSIZE WITH VARIABLE
         fontsize = 16
         fontsize = int(fontsize)
-    # heading label
-        tgthdg = f"{self.waypoint_hdg:03.0f}"
+    # altitude label    
+        altdev = self.waypoint_alt-self.alt
+        altdevlbl = f'{10*int(altdev/10):d}'
         # boundingbox = QFontMetrics(QFont("Arial",16)).boundingRect(tgthdg)
         coordx =(self.width()*0.85)
         coordy = fontsize*1.5
         painter.setPen(QPen(QColor(LIGHTGREENCOLOR)))
         painter.setFont(QFont("Arial",fontsize, 700))
         
-        painter.drawText(QPointF(coordx,coordy),tgthdg)
+        painter.drawText(QPointF(coordx,coordy),altdevlbl)
     # range label
         tgtrng = f"{self.waypoint_rng:.1f}NM"
         # boundingbox = QFontMetrics(QFont("Arial",fontsize)).boundingRect(tgtrng)

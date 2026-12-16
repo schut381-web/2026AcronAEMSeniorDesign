@@ -263,6 +263,9 @@ class UserInput:
                             throttle_norm = 1 - throttle_norm
 
                         controls["heave_cmd"] = max(min(throttle_norm, self.HEAVE_MAX), self.HEAVE_MIN)
+                    elif self.stick:
+                        throttle = self._axis(self.stick, 5, False) 
+                        controls["heave_cmd"] = max(min(throttle*self.HEAVE_MAX, self.HEAVE_MAX), self.HEAVE_MIN)
 
             clock.tick(60)  # 60 Hz update
 
